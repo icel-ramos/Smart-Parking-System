@@ -6,6 +6,8 @@
    Servos require separate regulated power and common ground.
 */
 #include <WiFi.h>
+#include <LittleFS.h>
+#include <RTClib.h>
 #include <time.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
@@ -17,8 +19,8 @@
 #include <MFRC522.h>
 #include <ESP32Servo.h>
 
-const char* WIFI_SSID = "Gutierrez";
-const char* WIFI_PASSWORD = "P@s$w0rd123";
+const char* WIFI_SSID = "vj";
+const char* WIFI_PASSWORD = "lontoc08";
 const char* FIREBASE_API_KEY = "AIzaSyD4KDS_I3LwaFb8J-lJRTv_pmcV3uT8yt8";
 const char* DEVICE_EMAIL = "vjlontoc035@gmail.com";
 const char* DEVICE_PASSWORD = "VJLontoc09";
@@ -41,6 +43,7 @@ const char* DB_URL = "https://park-easy-system-default-rtdb.asia-southeast1.fire
 #define IR_SENSOR_PIN 27
 const int irPins[] = {27, 32, 33, 36};
 const char* slotIds[] = {"1A-01", "1A-02", "1A-03", "1A-04"};
+const bool USE_IR_SENSORS = false;
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 LiquidCrystal_I2C exitLCD(0x26, 16, 2);
 bool exitLCDOK = false;
@@ -72,8 +75,8 @@ Servo entryServo, exitServo;
 String idToken;
 uint32_t tokenAt = 0, tokenExpiresMs = 0;
 uint32_t lastPoll = 0, lastHeartbeat = 0, lastAuthTry = 0;
-const int CLOSED_ANGLE = 0, OPEN_ANGLE = 90;
-const int DETECT_CM = 100;
+const int CLOSED_ANGLE = 90, OPEN_ANGLE = 0;
+const int DETECT_CM = 5;
 const uint32_t OPEN_MS = 5000;
 
 struct Gate {
@@ -89,7 +92,7 @@ Gate entryGate, exitGate;
 
 bool authenticate() {
   if (WiFi.status() != WL_CONNECTED) return false;
-  lastAuthTry = millis();
+  lastAuthTry = millis();F
 
   Serial.print("WiFi IP: ");
   Serial.println(WiFi.localIP());
@@ -216,6 +219,123 @@ bool paymentRoot(const String& method, String& body, String& etag) {
 }
 String parkingError;
 
+// Offline prototype: single controller, no concurrent website edits while offline.
+// Two alternating snapshots: keep the previous valid state during writes.
+int activeSnapshot=-1;
+uint32_t snapshotGeneration=0;
+RTC_DS3231 rtc;
+bool rtcOK=false, storeOK=false, offlineMode=false, cacheValid=false, pending=false;
+JsonDocument baseline, localData;
+const char* offlineKeys[]={"authorizedCards","driverInfo","slots","transactions","rates","topupHistory"};
+uint32_t lastCache=0;
+int64_t cachedAt=0;
+String jsonText(const JsonDocument& d){ String x; serializeJson(d,x); return x; }
+int64_t offlineNow(){ if(!rtcOK || rtc.lostPower()) return 0; return rtc.now().unixtime(); }
+bool readSnapshot(int index, JsonDocument& j){
+  File f=LittleFS.open(index==0?"/parking0.json":"/parking1.json","r");
+  if(!f) return false;
+  DeserializationError err=deserializeJson(j,f); f.close();
+  return !err && j["generation"].is<uint32_t>() && j["base"].is<JsonObject>() && j["local"].is<JsonObject>() && j["pending"].is<bool>() && j["valid"].is<bool>();
+}
+bool saveOffline(){
+  if(!storeOK) return false;
+  JsonDocument j; j["base"].set(baseline); j["local"].set(localData);
+  j["pending"]=pending; j["valid"]=cacheValid; j["at"]=cachedAt;
+  j["generation"]=snapshotGeneration+1;
+  if(j.overflowed()) return false;
+  size_t expected=measureJson(j);
+  int next=activeSnapshot==0?1:0;
+  const char* path=next==0?"/parking0.json":"/parking1.json";
+  File f=LittleFS.open(path,"w"); if(!f) return false;
+  size_t written=serializeJson(j,f); f.flush(); f.close();
+  if(written!=expected){LittleFS.remove(path);return false;}
+  JsonDocument verify;
+  if(!readSnapshot(next,verify) || jsonText(verify)!=jsonText(j)){LittleFS.remove(path);return false;}
+  activeSnapshot=next; snapshotGeneration++;
+  Serial.printf("Offline snapshot saved: %u bytes; free: %u bytes\n",(unsigned)expected,(unsigned)(LittleFS.totalBytes()-LittleFS.usedBytes()));
+  if(LittleFS.usedBytes()>LittleFS.totalBytes()*0.8) Serial.println("WARNING: offline storage above 80 percent");
+  return true;
+}
+void loadOffline(){
+  storeOK=LittleFS.begin(false);
+  if(!storeOK){Serial.println("LittleFS mount failed; offline disabled. Initialize filesystem only if no pending records.");return;}
+  JsonDocument a,b;
+  bool va=readSnapshot(0,a), vb=readSnapshot(1,b);
+  if(!va && !vb){if(LittleFS.exists("/parking0.json") || LittleFS.exists("/parking1.json")){storeOK=false;Serial.println("Offline snapshots damaged; review required");}return;}
+  activeSnapshot=va && (!vb || (a["generation"]|0U)>=(b["generation"]|0U))?0:1;
+  JsonDocument& j=activeSnapshot==0?a:b;
+  snapshotGeneration=j["generation"]|0U;
+  baseline.set(j["base"]); localData.set(j["local"]);
+  pending=j["pending"]|false; cacheValid=j["valid"]|false; cachedAt=j["at"]|0LL;
+}
+// Cache only active tickets; completed history remains in Firebase.
+void subset(JsonDocument& dst, JsonDocument& src){
+  dst.clear();
+  for(auto k:offlineKeys) {
+    if(String(k)=="transactions" || String(k)=="topupHistory") continue;
+    dst[k].set(src[k]);
+  }
+  dst["transactions"].to<JsonObject>();
+  dst["topupHistory"].to<JsonObject>();
+  for(JsonPair kv:src["transactions"].as<JsonObject>()) {
+    if(String(kv.value()["timeOut"]|"--:--") == "--:--") {
+      dst["transactions"][kv.key()].set(kv.value());
+      String h=String("DEDUCT-")+kv.key().c_str();
+      if(!src["topupHistory"][h].isNull()) dst["topupHistory"][h].set(src["topupHistory"][h]);
+    }
+  }
+}
+bool refreshCache(){
+  if(pending || !rtcOK || time(nullptr)<1700000000) return false;
+  String body,tag; JsonDocument r;
+  if(!paymentRoot("GET",body,tag)||deserializeJson(r,body)) return false;
+  if(!r["slots"].is<JsonObject>() || !r["authorizedCards"].is<JsonObject>() || !r["driverInfo"].is<JsonObject>()) return false;
+  subset(baseline,r); localData.set(baseline); cachedAt=time(nullptr); cacheValid=true;
+  if(!saveOffline()){cacheValid=false; return false;} return true;
+}
+// Merge only changed records, never replace the cloud history with the cache.
+bool syncPending(){
+  String body,tag; JsonDocument r;
+  if(!paymentRoot("GET",body,tag)||deserializeJson(r,body)) return false;
+  bool changed=false;
+  for(auto k:offlineKeys){
+    for(JsonPair kv:localData[k].as<JsonObject>()){
+      const char* id=kv.key().c_str();
+      JsonVariant before=baseline[k][id], after=kv.value(), remote=r[k][id];
+      if(after==before || remote==after) continue;
+      if(remote!=before){Serial.println("OFFLINE CONFLICT: pending records retained");return false;}
+      r[k][id].set(after); changed=true;
+    }
+  }
+  if(r.overflowed()) return false;
+  if(changed){body=jsonText(r); if(!paymentRoot("PUT",body,tag)) return false;}
+  // Persist compact state only after cloud confirmation. Restore on disk error.
+  JsonDocument oldBase,oldLocal; oldBase.set(baseline); oldLocal.set(localData);
+  subset(baseline,r); localData.set(baseline); pending=false; cacheValid=true;
+  if(!saveOffline()){baseline.set(oldBase);localData.set(oldLocal);pending=true;return false;}
+  // Older snapshot contains already acknowledged records; remove it only now.
+  LittleFS.remove(activeSnapshot==0?"/parking1.json":"/parking0.json");
+  Serial.printf("SYNC OK; pending cleared. Free LittleFS: %u bytes\n",(unsigned)(LittleFS.totalBytes()-LittleFS.usedBytes()));
+  return true;
+}
+void localSlots(){
+  freeSlots=0;
+  for(int i=0;i<4;i++){
+    JsonVariant sl=localData["slots"][slotIds[i]];
+    bool free=!sl.isNull() && String(sl["status"]|"")=="available" && String(sl["ticketId"]|"").isEmpty() && !bool(sl["forced"]|false) && String(sl["mode"]|"auto")=="auto";
+    if(free) freeSlots++;
+    if(mcpOK){mcp.digitalWrite(i*2,!free);mcp.digitalWrite(i*2+1,free);}
+  }
+}
+void applyLocalPatch(JsonDocument& root, JsonDocument& patch, int64_t ms){
+  for(JsonPair kv:patch.as<JsonObject>()){
+    String path=kv.key().c_str(); int a=path.indexOf('/'), b=path.indexOf('/',a+1);
+    if(a<0||b<0) continue;
+    String k=path.substring(0,a), id=path.substring(a+1,b), field=path.substring(b+1);
+    if(kv.value().is<JsonObject>() && kv.value()[".sv"]=="timestamp") root[k][id][field]=ms;
+    else root[k][id][field].set(kv.value());
+  }
+}
 void writeGate(const char* name, const char* state) {
   String ignored;
   String json = String("{\"state\":\"") + state + "\"}";
@@ -228,7 +348,7 @@ void setGate(Gate& gate, Servo& servo, const char* name, bool open) {
   gate.open = open;
   if (open) gate.openedAt = millis();
   Serial.printf("%s gate: %s\n", name, open ? "Open" : "Closed");
-  writeGate(name, open ? "Open" : "Closed");
+  if (!offlineMode) writeGate(name, open ? "Open" : "Closed");
 }
 
 int distanceCm(int trig, int echo) {
@@ -265,6 +385,7 @@ String readCard(MFRC522& reader) {
 }
 
 bool isAuthorized(const String& uid) {
+  if(offlineMode) return cacheValid && (localData["authorizedCards"][uid] | false);
   String result;
   if (!dbRequest("authorizedCards/" + uid, "GET", "", result)) return false;
   result.trim();
@@ -273,8 +394,8 @@ bool isAuthorized(const String& uid) {
 
 // Record RFID gate events using the existing website transaction schema.
 bool recordParkingTap(const String& uid, bool entry) {
-  time_t now = time(nullptr);
-  if (now < 1700000000) { Serial.println("Parking: waiting for NTP clock"); return false; }
+  time_t now = offlineMode ? offlineNow() : time(nullptr);
+  if (now < 1700000000) { Serial.println("Parking: waiting for NTP clock"); parkingError = "Time sync error"; return false; }
   struct tm local;
   localtime_r(&now, &local);
   char clockText[6]; strftime(clockText, sizeof(clockText), "%H:%M", &local);
@@ -282,7 +403,11 @@ bool recordParkingTap(const String& uid, bool entry) {
   JsonDocument driver, slots, txs, rates, patch, root;
   String etag;
   parkingError = "Record failed";
-  if (!entry) {
+  if (offlineMode) {
+    if(!cacheValid || now<cachedAt || USE_IR_SENSORS){parkingError="Offline unavailable";return false;}
+    root.set(localData); driver.set(root["driverInfo"][uid]); slots.set(root["slots"]); txs.set(root["transactions"]); rates.set(root["rates"]);
+    if(driver.isNull()) return false;
+  } else if (!entry) {
     if (!paymentRoot("GET", response, etag) || deserializeJson(root, response)) return false;
     driver.set(root["driverInfo"][uid]); slots.set(root["slots"]);
     txs.set(root["transactions"]); rates.set(root["rates"]);
@@ -302,15 +427,15 @@ bool recordParkingTap(const String& uid, bool entry) {
   if (matches > 1) { Serial.println("Parking: multiple active tickets; resolve in website"); return false; }
   if (!ticket.isEmpty()) slotId = txs[ticket]["slotId"] | "";
   bool reserved = !slotId.isEmpty() && String(slots[slotId]["status"] | "") == "reserved" && String(slots[slotId]["rfidUid"] | "") == uid;
-  if (entry && !ticket.isEmpty() && (!reserved || (txs[ticket]["gateEntryAtMs"] | 0LL) > 0)) { Serial.println("Parking: already checked in"); return false; }
+  if (entry && !ticket.isEmpty() && (!reserved || (txs[ticket]["gateEntryAtMs"] | 0LL) > 0)) { Serial.println("Parking: already checked in"); parkingError = "Already inside"; return false; }
   if (!entry && (ticket.isEmpty() || (reserved && (txs[ticket]["gateEntryAtMs"] | 0LL) == 0))) { Serial.println("Parking: no checked-in ticket"); return false; }
   String plate = reserved ? String(slots[slotId]["plate"] | "") : String(driver["plate"] | "");
   String vehicle = reserved ? String(slots[slotId]["vehicleType"] | "4w") : String(driver["vehicleType"] | "4W");
   if (!entry) { plate = txs[ticket]["plate"] | ""; vehicle = txs[ticket]["vehicle"] | "4W"; }
-  if (plate.isEmpty()) { Serial.println("Parking: visitor needs reservation with plate"); return false; }
+  if (plate.isEmpty()) { Serial.println("Parking: visitor needs reservation with plate"); parkingError = "No plate number"; return false; }
   bool two = vehicle.indexOf('2') >= 0;
   String rateKey = two ? "2w" : "4w";
-  if (entry && (!dbRequest("rates", "GET", "", response) || deserializeJson(rates, response))) return false;
+  if (entry && !offlineMode && (!dbRequest("rates", "GET", "", response) || deserializeJson(rates, response))) return false;
   double first = rates[rateKey]["firstHour"] | (two ? 20.0 : 40.0);
   double extra = rates[rateKey]["extraHour"] | (two ? 10.0 : 20.0);
   double cap = rates[rateKey]["dailyMax"] | (two ? 100.0 : 200.0);
@@ -318,9 +443,9 @@ bool recordParkingTap(const String& uid, bool entry) {
     if (!reserved) {
       for (int i = 0; i < 4; i++) {
         JsonVariant sl = slots[slotIds[i]];
-        if (stableIR[i] == 0 && String(sl["status"] | "available") == "available" && !bool(sl["forced"] | false) && String(sl["mode"] | "auto") == "auto" && String(sl["ticketId"] | "").isEmpty()) { slotId = slotIds[i]; break; }
+        if ((!USE_IR_SENSORS || stableIR[i] == 0) && !sl.isNull() && String(sl["status"] | "available") == "available" && !bool(sl["forced"] | false) && String(sl["mode"] | "auto") == "auto" && String(sl["ticketId"] | "").isEmpty()) { slotId = slotIds[i]; break; }
       }
-      if (slotId.isEmpty()) { Serial.println("Parking: no available slot"); return false; }
+      if (slotId.isEmpty()) { Serial.println("Parking: no available slot"); parkingError = "No vacant slot"; return false; }
       ticket = String("TKT-") + uid + "-" + String((unsigned long)now);
     }
     String base = "transactions/" + ticket + "/";
@@ -335,7 +460,7 @@ bool recordParkingTap(const String& uid, bool entry) {
     patch[base+"timestamp"][".sv"] = "timestamp";
     patch[base+"gateEntryAtMs"][".sv"] = "timestamp";
     String sb = "slots/" + slotId + "/";
-    patch[sb+"status"] = "reserved"; patch[sb+"mode"] = "auto"; patch[sb+"forced"] = false;
+    patch[sb+"status"] = USE_IR_SENSORS ? "reserved" : "occupied"; patch[sb+"mode"] = "auto"; patch[sb+"forced"] = false;
     patch[sb+"light"] = "red"; patch[sb+"ticketId"] = ticket; patch[sb+"plate"] = plate;
     patch[sb+"rfidUid"] = uid; patch[sb+"vehicleType"] = rateKey;
     patch[sb+"passType"] = driver["passType"] | "Member";
@@ -368,14 +493,25 @@ bool recordParkingTap(const String& uid, bool entry) {
     t["timeOut"] = clockText; t["gateExitAtMs"][".sv"] = "timestamp";
     JsonObject sl = root["slots"][slotId].as<JsonObject>();
     if (!sl.isNull() && String(sl["ticketId"] | "") == ticket && String(sl["mode"] | "auto") == "auto" && !bool(sl["forced"] | false)) {
-      bool occupied = true;
-      for (int i=0;i<4;i++) if (slotId == slotIds[i]) occupied = stableIR[i] != 0;
+      bool occupied = USE_IR_SENSORS;
+      if (USE_IR_SENSORS) for (int i=0;i<4;i++) if (slotId == slotIds[i]) occupied = stableIR[i] != 0;
       sl["status"] = occupied ? "occupied" : "available"; sl["light"] = occupied ? "red" : "green";
       sl["ticketId"] = ""; sl["plate"] = ""; sl["rfidUid"] = ""; sl["passType"] = "";
       sl["note"] = ""; sl["entry"] = "--:--"; sl["entryTimeMs"] = 0;
     }
+    if(offlineMode){
+      t["gateExitAtMs"]=int64_t(now)*1000;
+      if(!root["topupHistory"][String("DEDUCT-")+ticket].isNull()){root["topupHistory"][String("DEDUCT-")+ticket]["timestamp"]=int64_t(now)*1000; d["lastChargeAt"]=int64_t(now)*1000;}
+    }
     String body; serializeJson(root, body);
-    if (!paymentRoot("PUT", body, etag)) { parkingError = "Retry payment"; return false; }
+    if (!offlineMode && !paymentRoot("PUT", body, etag)) { parkingError = "Retry payment"; return false; }
+  }
+  if(offlineMode){
+    if(entry) applyLocalPatch(root,patch,int64_t(now)*1000);
+    JsonDocument previous; previous.set(localData); bool wasPending=pending;
+    localData.set(root); pending=true;
+    if(!saveOffline()){localData.set(previous);pending=wasPending;parkingError="Storage error";return false;}
+    localSlots(); Serial.println("Offline transaction saved; payment provisional"); return true;
   }
   if (entry) {
     String body, ignored; serializeJson(patch, body);
@@ -405,6 +541,7 @@ void checkRFID(MFRC522& reader, Gate& gate, Servo& servo, const char* name, int 
     Serial.println("RFID denied: UID not authorized");
     return;
   }
+  if(!offlineMode){cacheValid=false; if(!saveOffline()){if(displayOK) lcdLine(display,displayIdx,1,"Storage error");return;}}
   parkingError = "Record failed";
   if (!recordParkingTap(uid, entry)) {
     if (displayOK) { lcdLine(display, displayIdx, 1, parkingError); messageAt = millis(); }
@@ -422,6 +559,7 @@ void heartbeat() {
 }
 
 void sampleSlots() {
+  if (!USE_IR_SENSORS) return;
   for (int i = 0; i < 4; i++) {
     int v = digitalRead(irPins[i]) == LOW;
     if (v != rawIR[i]) { rawIR[i] = v; changedAt[i] = millis(); }
@@ -431,10 +569,31 @@ void sampleSlots() {
 
 void syncSlots() {
   String response;
-  if (!dbRequest("slots", "GET", "", response)) return;
+  if (!dbRequest("slots", "GET", "", response)) { freeSlots = -1; Serial.println("Slot sync: GET failed"); return; }
   JsonDocument doc;
-  if (deserializeJson(doc, response)) return;
+  if (deserializeJson(doc, response)) { freeSlots = -1; Serial.println("Slot sync: invalid JSON"); return; }
   int available = 0;
+  if (!USE_IR_SENSORS) {
+    for (int i = 0; i < 4; i++) {
+      JsonVariant slot = doc[slotIds[i]];
+      String status = slot["status"] | "available";
+      status.trim();
+      status.toLowerCase();
+      // Display the same status-based count as the web dashboard.
+      bool free = !slot.isNull() && status == "available";
+      // Keep the stricter entrance allocation checks unchanged.
+      bool assignable = free && String(slot["ticketId"] | "").isEmpty() &&
+                        String(slot["mode"] | "auto") == "auto" && !bool(slot["forced"] | false);
+      if (free) available++;
+      Serial.printf("Slot %s: status=%s, ticket=%s, mode=%s, forced=%d, assignable=%d\n",
+                    slotIds[i], status.c_str(), slot["ticketId"] | "",
+                    slot["mode"] | "auto", bool(slot["forced"] | false), assignable);
+      if (mcpOK) { mcp.digitalWrite(i * 2, !free); mcp.digitalWrite(i * 2 + 1, free); }
+    }
+    freeSlots = available;
+    Serial.printf("Available slots (dashboard): %d/4\n", freeSlots);
+    return;
+  }
   for (int i = 0; i < 4; i++) {
     if (stableIR[i] < 0) continue;
     JsonVariant slot = doc[slotIds[i]];
@@ -478,6 +637,22 @@ void setup() {
   pinMode(ENTRY_ECHO, INPUT); pinMode(EXIT_ECHO, INPUT);
   for (int i = 0; i < 4; i++) pinMode(irPins[i], INPUT);
   Wire.begin(I2C_SDA, I2C_SCL);
+  rtcOK = rtc.begin(&Wire);
+
+if (rtcOK) {
+  Serial.println("RTC DETECTED");
+} else {
+  Serial.println("RTC NOT DETECTED");
+}
+Wire.beginTransmission(0x68);
+byte error = Wire.endTransmission();
+
+if (error == 0) {
+  Serial.println("RTC DS3231 DETECTED");
+} else {
+  Serial.println("RTC DS3231 NOT DETECTED");
+}
+loadOffline();
   Wire.beginTransmission(0x27); lcdOK = Wire.endTransmission() == 0;
   if (lcdOK) { lcd.init(); lcd.backlight(); lcd.print("Connecting..."); }
   Wire.beginTransmission(0x26); exitLCDOK = Wire.endTransmission() == 0;
@@ -520,20 +695,22 @@ void setup() {
 
 void loop() {
   sampleSlots();
-  if (WiFi.status() != WL_CONNECTED) {
-    static uint32_t lastRetry = 0;
-    if (millis() - lastRetry > 10000) {
-      lastRetry = millis(); WiFi.reconnect();
-    }
-    if (entryGate.mode == "auto" && entryGate.open) {
-      entryServo.write(CLOSED_ANGLE); entryGate.open = false;
-    }
-    if (exitGate.mode == "auto" && exitGate.open) {
-      exitServo.write(CLOSED_ANGLE); exitGate.open = false;
-    }
-    if (lcdOK) lcdLine(lcd, 0, 1, "WiFi offline");
-    if (exitLCDOK) lcdLine(exitLCD, 1, 1, "WiFi offline");
-    delay(100); return;
+  bool connected=WiFi.status()==WL_CONNECTED;
+  if(connected && pending && millis()-lastCache>=10000){lastCache=millis();syncPending();}
+  offlineMode=!connected || pending;
+  if(offlineMode){
+    static uint32_t retry=0;
+    if(!connected && millis()-retry>10000){retry=millis();WiFi.reconnect();}
+    int ed=distanceCm(ENTRY_TRIG,ENTRY_ECHO), xd=distanceCm(EXIT_TRIG,EXIT_ECHO);
+    if(!connected && cacheValid && !USE_IR_SENSORS){localSlots();checkRFID(entryRFID,entryGate,entryServo,"entry",ed);checkRFID(exitRFID,exitGate,exitServo,"exit",xd);}
+    if(entryGate.open && millis()-entryGate.openedAt>OPEN_MS && ed>DETECT_CM) setGate(entryGate,entryServo,"entry",false);
+    if(exitGate.open && millis()-exitGate.openedAt>OPEN_MS && xd>DETECT_CM) setGate(exitGate,exitServo,"exit",false);
+    if(lcdOK){lcdLine(lcd,0,0,connected?"SYNC PENDING":String("OFFLINE FREE:")+freeSlots);if(!entryMessageAt||millis()-entryMessageAt>3000)lcdLine(lcd,0,1,entryGate.open?"Gate open":cacheValid?"Tap RFID card":"No offline data");}
+    if(exitLCDOK){lcdLine(exitLCD,1,0,"OFFLINE EXIT");if(!exitMessageAt||millis()-exitMessageAt>3000)lcdLine(exitLCD,1,1,exitGate.open?"Gate open":"Tap RFID card");}
+    delay(80);return;
+  }
+  if(rtcOK && time(nullptr)>1700000000 && (millis()-lastCache>60000 || (!cacheValid && millis()-lastCache>10000)) && !entryGate.open && !exitGate.open){
+    lastCache=millis(); rtc.adjust(DateTime((uint32_t)time(nullptr))); refreshCache();
   }
   if (millis() - lastPoll >= 2000) { lastPoll = millis(); pollCommands(); }
   if (millis() - lastHeartbeat >= 13000) { lastHeartbeat = millis(); heartbeat(); } //mastrip ko nakikita ko last time elapsed sa website
@@ -547,7 +724,7 @@ void loop() {
   if (exitGate.mode == "auto" && exitGate.open && millis() - exitGate.openedAt > OPEN_MS &&
       (exitDist < 0 || exitDist > DETECT_CM)) setGate(exitGate, exitServo, "exit", false);
   if (lcdOK) {
-    lcdLine(lcd, 0, 0, freeSlots < 0 ? String("ENTRANCE") : String("FREE SLOTS: ") + freeSlots + "/4");
+    lcdLine(lcd, 0, 0, freeSlots < 0 ? String("SLOTS: SYNC ERR") : String("FREE SLOTS: ") + freeSlots + "/4");
     if (entryGate.open) lcdLine(lcd, 0, 1, "Gate open");
     else if (!entryMessageAt || millis() - entryMessageAt >= 3000) lcdLine(lcd, 0, 1, "Tap RFID card");
   }
