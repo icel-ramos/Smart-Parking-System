@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Parking System - Drivers and Vehicles</title>
+  <title>Park Easy - Drivers and Vehicles</title>
   <link rel="stylesheet" href="global.css">
   <link rel="stylesheet" href="driver&Vehicle.css">
 </head>
@@ -40,32 +40,43 @@
     <div class="section-header">
       <div>
         <h2>RFID Access &amp; Driver Registry</h2>
-        <p>Register subscriber and reusable visitor RFID cards, manage prepaid balances, and control gate access</p>
+        <p>Register subscriber and reusable visitor RFID cards, assign walk-in drivers at entry, and manage prepaid balances.</p>
       </div>
-      <button type="button" class="btn-primary-action" onclick="openDriverModal()">+ Register RFID Card</button>
     </div>
 
     <!-- 4-Column KPI Summary -->
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">Registered RFID Cards</div>
-        <div class="kpi-value" id="kpiTotalCards">0</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Registered RFID Cards</div>
+          <span class="kpi-tag tag-blue">Registry</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiTotalCards">0</div>
         <div class="kpi-sub text-muted">Synced with ESP32 Gate Readers</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Active Access Passes</div>
-        <div class="kpi-value text-green" id="kpiActiveCards">0</div>
-        <div class="kpi-sub text-muted">Authorized for gate entry</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Active Access Passes</div>
+          <span class="kpi-tag tag-green">Authorized</span>
+        </div>
+        <div class="kpi-value mono-num text-green" id="kpiActiveCards">0</div>
+        <div class="kpi-sub text-muted" id="kpiVisitorReadySub">0 visitor passes ready</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Total Prepaid Load</div>
-        <div class="kpi-value text-blue" id="kpiTotalBalance">₱0.00</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Total Prepaid Load</div>
+          <span class="kpi-tag tag-blue">Wallets</span>
+        </div>
+        <div class="kpi-value mono-num text-blue" id="kpiTotalBalance">&#8369;0.00</div>
         <div class="kpi-sub text-muted">Combined subscriber wallet credits</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Low Balance Cards</div>
-        <div class="kpi-value text-orange" id="kpiLowBalance">0</div>
-        <div class="kpi-sub text-muted">Subscriber cards below ₱100.00 threshold</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Low Balance Cards</div>
+          <span class="kpi-tag tag-amber">&lt; &#8369;100</span>
+        </div>
+        <div class="kpi-value mono-num text-orange" id="kpiLowBalance">0</div>
+        <div class="kpi-sub text-muted">Subscriber cards below &#8369;100.00 threshold</div>
       </div>
     </div>
 
@@ -74,7 +85,19 @@
       <div class="card-header">
         <div>
           <h3>Authorized Drivers &amp; RFID Cards</h3>
-          <span class="sub-note">Click "+ Load" to top up a subscriber card or click a status badge to toggle gate access</span>
+          <span class="sub-note">Assign walk-in drivers to Visitor Passes, top up subscribers with "+ Load", or toggle gate access</span>
+        </div>
+        <div class="card-header-actions">
+          <button type="button" class="btn-secondary-action" id="openAssignVisitorBtn" onclick="openVisitorAssignModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <line x1="19" y1="8" x2="19" y2="14"></line>
+              <line x1="22" y1="11" x2="16" y2="11"></line>
+            </svg>
+            <span>Assign Visitor Pass</span>
+          </button>
+          <button type="button" class="btn-primary-action" onclick="openDriverModal()">+ Register RFID Card</button>
         </div>
       </div>
 
@@ -94,7 +117,7 @@
             <option value="ALL">All Vehicle Types</option>
             <option value="4W">4-Wheelers+ (Car / SUV / Van)</option>
             <option value="2W">2-Wheeler (Motorcycle)</option>
-            <option value="ANY">Visitor (Assigned at Bay)</option>
+            <option value="ANY">Unassigned Visitor Pass</option>
           </select>
           <select id="statusFilter" class="filter-select" onchange="handleDriversFilterChange()">
             <option value="ALL">All Statuses</option>
@@ -102,20 +125,20 @@
             <option value="Visitor">Visitor Passes Only</option>
             <option value="Active">Active Only</option>
             <option value="Suspended">Suspended Only</option>
-            <option value="LowBal">Low Balance (&lt; ₱100)</option>
+            <option value="LowBal">Low Balance (&lt; &#8369;100)</option>
           </select>
         </div>
       </div>
 
       <div class="table-wrapper">
-        <table>
+        <table class="drivers-table">
           <thead>
             <tr>
               <th>RFID UID</th>
               <th>DRIVER NAME</th>
               <th>PLATE NO.</th>
               <th>VEHICLE TYPE</th>
-              <th>BALANCE</th>
+              <th>BALANCE / SESSION</th>
               <th>ACCESS STATUS</th>
               <th>ACTIONS</th>
             </tr>
@@ -156,7 +179,7 @@
         <div class="pe-modal-body">
           <div id="driverFormError" class="form-error-banner"></div>
 
-          <!-- Pass Type Segmented Switcher (Matches Parking Map Modal) -->
+          <!-- Pass Type Segmented Switcher -->
           <input type="hidden" id="passTypeInput" value="Member" />
           <div class="pe-mode-switch" role="tablist" aria-label="RFID card type">
             <button
@@ -267,14 +290,14 @@
             </div>
 
             <div class="form-group" id="initialBalanceGroup">
-              <label for="initialBalanceInput">Initial Load Balance (₱)</label>
+              <label for="initialBalanceInput">Initial Load Balance (&#8369;)</label>
               <input type="number" id="initialBalanceInput" min="0" step="10" value="100" />
             </div>
           </div>
 
-          <!-- Visitor-Only Info Note (Option A: Vehicle Class & Plate Assigned at Bay) -->
+          <!-- Visitor-Only Info Note -->
           <div id="visitorInfoBox" class="visitor-mode-hint" style="display: none;">
-            <strong>Reusable Walk-In Pass:</strong> Plate number and vehicle category (2-Wheeler or 4-Wheelers+) are assigned per session on the Parking Map. Fees are settled at checkout.
+            <strong>Reusable Walk-In Pass:</strong> Register the blank card once here. When a walk-in driver arrives, use <strong>Assign Visitor Pass</strong> to enter their plate and details. Once they pay and exit, the pass resets automatically.
           </div>
 
           <div class="toggle-row">
@@ -316,24 +339,24 @@
             </div>
             <div class="topup-bal-box">
               <span>Current Balance</span>
-              <strong id="topupCurrentBalance">₱0.00</strong>
+              <strong id="topupCurrentBalance">&#8369;0.00</strong>
             </div>
           </div>
 
           <div class="form-group">
             <label>Quick Amount Preset</label>
             <div class="preset-grid">
-              <button type="button" class="preset-btn" onclick="selectPresetAmount(50, this)">₱50</button>
-              <button type="button" class="preset-btn" onclick="selectPresetAmount(100, this)">₱100</button>
-              <button type="button" class="preset-btn active" onclick="selectPresetAmount(500, this)">₱500</button>
-              <button type="button" class="preset-btn" onclick="selectPresetAmount(1000, this)">₱1,000</button>
+              <button type="button" class="preset-btn" onclick="selectPresetAmount(50, this)">&#8369;50</button>
+              <button type="button" class="preset-btn" onclick="selectPresetAmount(100, this)">&#8369;100</button>
+              <button type="button" class="preset-btn active" onclick="selectPresetAmount(500, this)">&#8369;500</button>
+              <button type="button" class="preset-btn" onclick="selectPresetAmount(1000, this)">&#8369;1,000</button>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="customLoadInput">Custom Load Amount in ₱ *</label>
+            <label for="customLoadInput">Custom Load Amount in &#8369; *</label>
             <div class="peso-input-wrap">
-              <span>₱</span>
+              <span>&#8369;</span>
               <input
                 type="number"
                 id="customLoadInput"
@@ -358,13 +381,161 @@
 
           <div class="new-balance-bar">
             <span>New Balance After Top-Up</span>
-            <strong id="topupNewBalance">₱500.00</strong>
+            <strong id="topupNewBalance">&#8369;500.00</strong>
           </div>
         </div>
 
         <div class="pe-modal-footer">
           <button type="button" class="pe-modal-btn cancel" onclick="closeLoadModal()">Cancel</button>
           <button type="submit" class="pe-modal-btn confirm" id="loadConfirmBtn">Confirm Top-Up</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Assign Walk-In Driver to Visitor Pass (With Auto-Reset & Safeguards) -->
+  <div class="pe-modal-backdrop" id="visitorAssignModal">
+    <div class="pe-modal-card pe-modal-wide pe-modal-structured" role="dialog" aria-modal="true" aria-labelledby="visitorAssignTitle">
+      <div class="pe-modal-header">
+        <h3 id="visitorAssignTitle">Assign Visitor Pass</h3>
+        <button type="button" class="pe-modal-close" onclick="closeVisitorAssignModal()" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="visitorAssignForm" onsubmit="submitVisitorAssign(event)">
+        <div class="pe-modal-body">
+          <!-- Mode Switcher: Assign Walk-In vs Manage Active / Manual Reset -->
+          <div class="pe-mode-switch" role="tablist" aria-label="Visitor pass actions">
+            <button
+              type="button"
+              class="pe-mode-btn active"
+              id="vaTabAssignBtn"
+              role="tab"
+              aria-selected="true"
+              onclick="setVisitorModalTab('assign')"
+            >
+              Assign to Walk-In
+            </button>
+            <button
+              type="button"
+              class="pe-mode-btn"
+              id="vaTabManageBtn"
+              role="tab"
+              aria-selected="false"
+              onclick="setVisitorModalTab('manage')"
+            >
+              Active &amp; Auto-Reset
+            </button>
+          </div>
+
+          <div id="vaFormError" class="form-error-banner"></div>
+          <div id="vaFormSuccess" class="form-success-banner"></div>
+
+          <!-- TAB 1: Assign Blank Visitor Pass to Walk-In Driver -->
+          <div id="vaAssignPanel" class="va-panel-stack">
+            <div class="form-group">
+              <label for="vaPassSelect">Available Visitor Pass RFID Card *</label>
+              <select id="vaPassSelect" onchange="syncAssignPassPreview()">
+                <option value="">No Visitor Passes available</option>
+              </select>
+              <small class="field-hint" id="vaPassHint">Only blank-slate Visitor Passes without an active session can be assigned.</small>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="vaGuestName">Walk-In Driver Name *</label>
+                <input
+                  type="text"
+                  id="vaGuestName"
+                  placeholder="e.g., Juan Dela Cruz"
+                  oninput="this.value = this.value.replace(/[^A-Za-zÀ-ÿ0-9\s.\-']/g, '')"
+                  style="text-transform: uppercase;"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="vaPlateInput">Vehicle Plate Number *</label>
+                <input
+                  type="text"
+                  id="vaPlateInput"
+                  placeholder="e.g., ABC 1234"
+                  minlength="4"
+                  maxlength="12"
+                  autocomplete="off"
+                  style="text-transform: uppercase;"
+                />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="vaVehicleType">Vehicle Category *</label>
+                <select id="vaVehicleType">
+                  <option value="4W">4-Wheelers+ (Car / SUV / Van)</option>
+                  <option value="2W">2-Wheeler (Motorcycle / Scooter)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="vaContactInput">Contact Number (Optional)</label>
+                <input
+                  type="text"
+                  id="vaContactInput"
+                  inputmode="numeric"
+                  maxlength="11"
+                  placeholder="09171234567"
+                  oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="vaModelInput">Vehicle Make / Color (Optional)</label>
+              <input
+                type="text"
+                id="vaModelInput"
+                placeholder="e.g., Silver Honda Civic"
+                style="text-transform: uppercase;"
+              />
+            </div>
+
+            <div class="visitor-mode-hint">
+              <strong>Auto-Reset on Exit:</strong> Assigning this pass authorizes gate entry immediately. Once the vehicle pays, scans out at the exit reader, and clears its bay, this card automatically resets to a blank slate while keeping the billing record in <strong>/transactions</strong>.
+            </div>
+          </div>
+
+          <!-- TAB 2: Active Passes & Auto-Reset Controls -->
+          <div id="vaManagePanel" class="va-panel-stack" style="display: none;">
+            <div class="toggle-row">
+              <div>
+                <strong>Auto-Reset Visitor Passes on Exit</strong>
+                <p>Automatically clears temporary driver details once paid, timed out, and cleared from bay</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="autoResetToggle" checked onchange="toggleAutoResetSetting(this.checked)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="vaInspectSelect">Inspect Visitor Pass Status</label>
+              <select id="vaInspectSelect" onchange="renderVisitorInspectCard()">
+                <option value="">No Visitor Passes registered</option>
+              </select>
+            </div>
+
+            <div id="vaInspectCard" class="va-inspect-card"></div>
+
+            <label class="va-confirm-check" id="vaReturnCheckWrap" style="display: none;">
+              <input type="checkbox" id="vaReturnCheckbox" onchange="syncManualResetBtn()" />
+              <span>I confirm the physical Visitor RFID card has been returned and should be reset to a blank slate.</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pe-modal-footer">
+          <button type="button" class="pe-modal-btn cancel" onclick="closeVisitorAssignModal()">Close</button>
+          <button type="submit" class="pe-modal-btn confirm" id="vaAssignSubmitBtn">Assign Pass &amp; Authorize</button>
+          <button type="button" class="pe-modal-btn confirm" id="vaManualResetBtn" onclick="manualResetSelectedPass()" style="display: none;" disabled>Reset to Blank Slate</button>
         </div>
       </form>
     </div>
@@ -384,25 +555,52 @@
   <!-- Page Script -->
   <script>
     let driversData = {};
+    let slotsData = {};
+    let transactionsData = {};
+
+    let driversLoaded = false;
+    let slotsLoaded = false;
+    let txLoaded = false;
+
     let editingUid = null;
     let loadingUid = null;
     let isSavingDriver = false;
     let isConfirmingTopUp = false;
+    let isSubmittingVisitor = false;
+    let activeVisitorTab = 'assign';
+
     const LOW_BALANCE_THRESHOLD = 100;
     let currentPage = 1;
     let pageSize = 5;
 
-    if (typeof window.dbListen === 'function') {
-      window.dbListen('driverInfo', (snapshotVal) => {
-        driversData = snapshotVal || {};
-        updateKPIs();
-        renderDriversTable();
-      });
+    // Default ON: auto-reset exited & paid visitor passes to a clean blank slate
+    let autoResetEnabled = localStorage.getItem('parkEasyAutoRecycleVisitor') !== 'false';
+    const autoResetProcessed = new Set();
+
+    function normalizeUid(val) {
+      return String(val || '').replace(/[^0-9A-F]/gi, '').toUpperCase();
+    }
+
+    function normalizePlateKey(plate) {
+      return String(plate || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
     }
 
     function formatPHP(amount) {
       const num = Number(amount) || 0;
       return '₱' + num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, function(m) {
+        var map = {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        };
+        return map[m];
+      });
     }
 
     function setFormError(id, msg) {
@@ -417,18 +615,224 @@
       }
     }
 
+    function setFormSuccess(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (msg) {
+        el.textContent = msg;
+        el.style.display = 'block';
+      } else {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
+    }
+
+    // Live Firebase Listeners (/driverInfo, /slots, /transactions)
+    if (typeof window.dbListen === 'function') {
+      window.dbListen('driverInfo', (snapshotVal) => {
+        driversData = snapshotVal || {};
+        driversLoaded = true;
+        handleLiveStateSync();
+      });
+
+      window.dbListen('slots', (snapshotVal) => {
+        slotsData = snapshotVal || {};
+        slotsLoaded = true;
+        handleLiveStateSync();
+      });
+
+      window.dbListen('transactions', (snapshotVal) => {
+        transactionsData = snapshotVal || {};
+        txLoaded = true;
+        handleLiveStateSync();
+      });
+    }
+
+    function handleLiveStateSync() {
+      updateKPIs();
+      renderDriversTable();
+      if (driversLoaded && slotsLoaded && txLoaded) {
+        evaluateAutoResetVisitorPasses();
+      }
+      if (document.getElementById('visitorAssignModal').classList.contains('open')) {
+        refreshVisitorModalLists(true);
+      }
+    }
+
+    // =========================================================
+    // Visitor Pass Session Inspector & Auto-Reset Engine
+    // =========================================================
+    function getVisitorCardLabel(driver, uid) {
+      if (driver?.cardLabel && String(driver.cardLabel).trim()) {
+        return String(driver.cardLabel).trim().toUpperCase();
+      }
+      if (driver?.visitorState === 'assigned' && driver?.guestName) {
+        return `VISITOR PASS (${String(uid).slice(-4)})`;
+      }
+      return String(driver?.name || `VISITOR PASS (${String(uid).slice(-4)})`).trim().toUpperCase();
+    }
+
+    function getVisitorPassStatus(uid, driver) {
+      const normUid = normalizeUid(uid);
+      const isVisitor = (driver?.passType || 'Member') === 'Visitor';
+
+      // 1. Check active bay occupancy / reservation in /slots
+      let activeSlot = null;
+      for (const [slotId, slot] of Object.entries(slotsData || {})) {
+        if (!slot) continue;
+        const st = String(slot.status || 'available').toLowerCase();
+        if ((st === 'occupied' || st === 'reserved') && normalizeUid(slot.rfidUid) === normUid) {
+          activeSlot = { id: slotId, ...slot, status: st };
+          break;
+        }
+      }
+
+      // 2. Check transactions linked to this RFID UID (newest first)
+      const linkedTxs = Object.entries(transactionsData || {})
+        .map(([key, val]) => ({ ...(val || {}), id: val?.id || key }))
+        .filter(tx => normalizeUid(tx.rfidUid || tx.rfid) === normUid)
+        .sort((a, b) => (Number(b.paidAt || b.timestamp) || 0) - (Number(a.paidAt || a.timestamp) || 0));
+
+      const unpaidTx = linkedTxs.find(tx => tx.status !== 'Paid') || null;
+      const lastPaidExitTx = linkedTxs.find(
+        tx => tx.status === 'Paid' && tx.timeOut && String(tx.timeOut).trim() !== '--:--'
+      ) || null;
+
+      // 3. Check if this Visitor Pass currently has a walk-in driver assigned
+      const hasAssignedData = isVisitor && Boolean(
+        driver.visitorState === 'assigned' ||
+        (driver.guestName && String(driver.guestName).trim() !== '') ||
+        (driver.plate && String(driver.plate).trim() !== '') ||
+        (driver.contact && String(driver.contact).trim() !== '') ||
+        (driver.vehicleModel && String(driver.vehicleModel).trim() !== '') ||
+        (driver.vehicleType && driver.vehicleType !== 'ANY')
+      );
+
+      let state = 'ready';
+      if (activeSlot || unpaidTx) {
+        state = 'in-use';
+      } else if (hasAssignedData) {
+        state = 'assigned';
+      }
+
+      const activePlate = activeSlot?.plate || unpaidTx?.plate || (driver?.plate || '');
+      const cardLabel = getVisitorCardLabel(driver, uid);
+      const guestName = driver?.guestName || (hasAssignedData && driver?.name !== cardLabel ? driver.name : '');
+
+      return {
+        uid,
+        isVisitor,
+        cardLabel,
+        guestName,
+        state,
+        activeSlot,
+        unpaidTx,
+        lastPaidExitTx,
+        hasAssignedData,
+        activePlate,
+        canAssign: isVisitor && state === 'ready',
+        canReset: isVisitor && !activeSlot && !unpaidTx
+      };
+    }
+
+    function buildBlankVisitorRecord(uid, driver, returnedTxId = '') {
+      const cardLabel = getVisitorCardLabel(driver, uid);
+      const nowMs = Date.now();
+      return {
+        passType: 'Visitor',
+        cardLabel: cardLabel,
+        name: cardLabel,
+        guestName: '',
+        contact: '',
+        plate: '',
+        vehicleType: 'ANY',
+        vehicleModel: '',
+        balance: 0,
+        active: driver?.active !== false,
+        visitorState: 'ready',
+        assignedAt: 0,
+        baselineExitTxId: '',
+        lastReturnedTxId: returnedTxId || driver?.lastReturnedTxId || '',
+        lastResetAt: nowMs,
+        updatedAt: nowMs
+      };
+    }
+
+    // Auto-reset: only triggers when a NEW Paid+Timed-Out exit ticket appears after assignment and the bay is clear
+    async function evaluateAutoResetVisitorPasses() {
+      if (!autoResetEnabled) return;
+      if (typeof window.dbUpdate !== 'function') return;
+
+      for (const [uid, driver] of Object.entries(driversData || {})) {
+        if (!driver || (driver.passType || 'Member') !== 'Visitor') continue;
+
+        const info = getVisitorPassStatus(uid, driver);
+        if (!info.hasAssignedData || !info.canReset) continue;
+
+        const exitTx = info.lastPaidExitTx;
+        if (!exitTx) continue;
+
+        // Safeguard: ignore historical paid tickets from before this walk-in assignment
+        if (driver.baselineExitTxId && exitTx.id === driver.baselineExitTxId) continue;
+        if (driver.lastReturnedTxId && exitTx.id === driver.lastReturnedTxId) continue;
+
+        const txKey = `${uid}:${exitTx.id}`;
+        if (autoResetProcessed.has(txKey)) continue;
+        autoResetProcessed.add(txKey);
+
+        try {
+          const blank = buildBlankVisitorRecord(uid, driver, exitTx.id);
+          await window.dbUpdate(`driverInfo/${uid}`, blank);
+
+          if (window.pushNotification) {
+            window.pushNotification(
+              'Visitor Pass Auto-Reset',
+              `${blank.cardLabel} (${uid}) completed exit (${exitTx.id}) and reset to blank slate.`,
+              'driver&Vehicle.html',
+              'Drivers'
+            );
+          }
+        } catch (err) {
+          autoResetProcessed.delete(txKey);
+          console.error(`Auto-reset failed for ${uid}:`, err);
+        }
+      }
+    }
+
+    function toggleAutoResetSetting(enabled) {
+      autoResetEnabled = Boolean(enabled);
+      localStorage.setItem('parkEasyAutoRecycleVisitor', String(autoResetEnabled));
+      if (autoResetEnabled && driversLoaded && slotsLoaded && txLoaded) {
+        evaluateAutoResetVisitorPasses();
+      }
+    }
+
+    // =========================================================
+    // KPI Summary & Main Table Rendering
+    // =========================================================
     function updateKPIs() {
-      const entries = Object.values(driversData);
+      const entries = Object.entries(driversData || {});
       const total = entries.length;
-      const active = entries.filter(d => d.active === true).length;
-      const memberEntries = entries.filter(d => (d.passType || 'Member') !== 'Visitor');
-      const totalLoad = memberEntries.reduce((sum, d) => sum + (Number(d.balance) || 0), 0);
-      const lowBalCount = memberEntries.filter(d => (Number(d.balance) || 0) < LOW_BALANCE_THRESHOLD).length;
+      const active = entries.filter(([, d]) => d && d.active === true).length;
+      const memberEntries = entries.filter(([, d]) => d && (d.passType || 'Member') !== 'Visitor');
+      const visitorEntries = entries.filter(([, d]) => d && (d.passType || 'Member') === 'Visitor');
+
+      const totalLoad = memberEntries.reduce((sum, [, d]) => sum + (Number(d.balance) || 0), 0);
+      const lowBalCount = memberEntries.filter(([, d]) => (Number(d.balance) || 0) < LOW_BALANCE_THRESHOLD).length;
+      const readyVisitors = visitorEntries.filter(([uid, d]) => {
+        const st = getVisitorPassStatus(uid, d);
+        return st.state === 'ready';
+      }).length;
 
       document.getElementById('kpiTotalCards').textContent = total;
       document.getElementById('kpiActiveCards').textContent = active;
       document.getElementById('kpiTotalBalance').textContent = formatPHP(totalLoad);
       document.getElementById('kpiLowBalance').textContent = lowBalCount;
+
+      const visSub = document.getElementById('kpiVisitorReadySub');
+      if (visSub) {
+        visSub.textContent = `${readyVisitors} / ${visitorEntries.length} visitor pass${visitorEntries.length === 1 ? '' : 'es'} ready`;
+      }
     }
 
     function handleDriversFilterChange() {
@@ -485,17 +889,24 @@
       const statusFilter = document.getElementById('statusFilter').value;
 
       const list = Object.entries(driversData)
-        .map(([uid, info]) => ({ uid, ...info }))
+        .map(([uid, info]) => ({ uid, ...(info || {}) }))
         .filter(item => {
           const passType = item.passType || 'Member';
           const isVisitor = passType === 'Visitor';
           const bal = Number(item.balance) || 0;
-          const normalizedVeh = isVisitor ? 'ANY' : (item.vehicleType === '2W' ? '2W' : '4W');
+          const vInfo = isVisitor ? getVisitorPassStatus(item.uid, item) : null;
+          const normalizedVeh = isVisitor
+            ? (item.vehicleType === '2W' ? '2W' : (item.vehicleType === '4W' ? '4W' : 'ANY'))
+            : (item.vehicleType === '2W' ? '2W' : '4W');
+
+          const livePlate = (vInfo?.activePlate || item.plate || '').toLowerCase();
+          const cardLbl = (vInfo?.cardLabel || '').toLowerCase();
 
           const matchesQuery =
             item.uid.toLowerCase().includes(query) ||
             (item.name || '').toLowerCase().includes(query) ||
-            (item.plate || '').toLowerCase().includes(query);
+            cardLbl.includes(query) ||
+            livePlate.includes(query);
 
           const matchesVeh = vehFilter === 'ALL' || normalizedVeh === vehFilter;
           const matchesStatus =
@@ -531,10 +942,14 @@
 
       tbody.innerHTML = pageItems.map(driver => {
         const isVisitor = (driver.passType || 'Member') === 'Visitor';
-        const is2W = !isVisitor && driver.vehicleType === '2W';
+        const vInfo = isVisitor ? getVisitorPassStatus(driver.uid, driver) : null;
 
-        const vehBadgeClass = isVisitor ? 'veh-pill-any' : (is2W ? 'veh-pill-2w' : 'veh-pill-4w');
-        const vehLabel = isVisitor ? 'Assigned at Bay' : (is2W ? '2-Wheeler' : '4-Wheelers+');
+        const effectiveVeh = isVisitor
+          ? (driver.vehicleType === '2W' ? '2W' : (driver.vehicleType === '4W' ? '4W' : 'ANY'))
+          : (driver.vehicleType === '2W' ? '2W' : '4W');
+
+        const vehBadgeClass = effectiveVeh === 'ANY' ? 'veh-pill-any' : (effectiveVeh === '2W' ? 'veh-pill-2w' : 'veh-pill-4w');
+        const vehLabel = effectiveVeh === 'ANY' ? 'Unassigned' : (effectiveVeh === '2W' ? '2-Wheeler' : '4-Wheelers+');
         const bal = Number(driver.balance) || 0;
         const isLow = !isVisitor && bal < LOW_BALANCE_THRESHOLD;
 
@@ -542,40 +957,73 @@
           ? '<span class="pass-tag pass-tag-visitor">Visitor</span>'
           : '<span class="pass-tag pass-tag-member">Subscriber</span>';
 
-        const plateDisplay = isVisitor
-          ? 'WALK-IN'
-          : (driver.plate ? escapeHtml(driver.plate) : 'UNASSIGNED');
+        const displayName = isVisitor
+          ? (vInfo.hasAssignedData ? (vInfo.guestName || driver.name || vInfo.cardLabel) : vInfo.cardLabel)
+          : (driver.name || 'UNNAMED');
 
-        const balanceMarkup = isVisitor
-          ? '<span class="pay-per-use-label">Pay-per-use (Map)</span>'
-          : `
+        const displaySub = isVisitor
+          ? (vInfo.hasAssignedData
+              ? `${vInfo.cardLabel}${driver.contact ? ` · ${driver.contact}` : (driver.vehicleModel ? ` · ${driver.vehicleModel}` : '')}`
+              : 'Reusable Walk-In Card')
+          : (driver.contact || driver.vehicleModel || 'Registered Subscriber');
+
+        let plateDisplay = driver.plate ? escapeHtml(driver.plate) : 'UNASSIGNED';
+        if (isVisitor) {
+          plateDisplay = vInfo.activePlate ? escapeHtml(vInfo.activePlate) : 'BLANK SLATE';
+        }
+
+        let balanceMarkup = '';
+        if (isVisitor) {
+          if (vInfo.state === 'in-use') {
+            const locText = vInfo.activeSlot
+              ? `In Bay ${escapeHtml(vInfo.activeSlot.id)}`
+              : `Unpaid ${escapeHtml(vInfo.unpaidTx?.id || 'Ticket')}`;
+            balanceMarkup = `<span class="visitor-state-pill in-use">${locText}</span>`;
+          } else if (vInfo.state === 'assigned') {
+            balanceMarkup = `
+              <div class="balance-cell">
+                <span class="visitor-state-pill assigned">Assigned Walk-In</span>
+                <button type="button" class="btn-inline-manage" onclick="openVisitorAssignModal('${escapeHtml(driver.uid)}', 'manage')">Manage</button>
+              </div>
+            `;
+          } else {
+            balanceMarkup = `
+              <div class="balance-cell">
+                <span class="visitor-state-pill ready">Blank Slate</span>
+                <button type="button" class="btn-inline-manage" onclick="openVisitorAssignModal('${escapeHtml(driver.uid)}', 'assign')">Assign</button>
+              </div>
+            `;
+          }
+        } else {
+          balanceMarkup = `
             <div class="balance-cell">
-              <span class="balance-amount ${isLow ? 'low-bal' : ''}">${formatPHP(bal)}</span>
-              <button type="button" class="btn-load" onclick="openLoadModal('${driver.uid}')">+ Load</button>
+              <span class="balance-amount mono-num ${isLow ? 'low-bal' : ''}">${formatPHP(bal)}</span>
+              <button type="button" class="btn-load" onclick="openLoadModal('${escapeHtml(driver.uid)}')">+ Load</button>
             </div>
           `;
+        }
 
         const statusBadge = driver.active
-          ? `<span class="badge badge-paid" onclick="toggleCardAccess('${driver.uid}', false)" title="Click to suspend">Active</span>`
-          : `<span class="badge badge-unpaid" onclick="toggleCardAccess('${driver.uid}', true)" title="Click to activate">Suspended</span>`;
+          ? `<button type="button" class="badge badge-paid" onclick="toggleCardAccess('${escapeHtml(driver.uid)}', false)" title="Click to suspend">Active</button>`
+          : `<button type="button" class="badge badge-unpaid" onclick="toggleCardAccess('${escapeHtml(driver.uid)}', true)" title="Click to activate">Suspended</button>`;
 
         return `
           <tr>
             <td data-label="RFID UID"><span class="uid-tag">${escapeHtml(driver.uid)}</span></td>
             <td data-label="Driver">
               <div>
-                <div class="driver-name">${escapeHtml(driver.name)}${passBadge}</div>
-                <div class="driver-sub">${escapeHtml(driver.contact || driver.vehicleModel || (isVisitor ? 'Reusable Guest Entry Card' : 'Registered Subscriber'))}</div>
+                <div class="driver-name">${escapeHtml(displayName)}${passBadge}</div>
+                <div class="driver-sub">${escapeHtml(displaySub)}</div>
               </div>
             </td>
             <td data-label="Plate No."><span class="plate-tag">${plateDisplay}</span></td>
             <td data-label="Vehicle"><span class="veh-pill ${vehBadgeClass}">${vehLabel}</span></td>
-            <td data-label="Balance">${balanceMarkup}</td>
+            <td data-label="Balance / Session">${balanceMarkup}</td>
             <td data-label="Status">${statusBadge}</td>
             <td class="cell-actions">
               <div class="action-btns">
-                <button type="button" class="btn-edit" onclick="openDriverModal('${driver.uid}')">Edit</button>
-                <button type="button" class="btn-delete" onclick="deleteDriver('${driver.uid}')">Remove</button>
+                <button type="button" class="btn-edit" onclick="openDriverModal('${escapeHtml(driver.uid)}')">Edit</button>
+                <button type="button" class="btn-delete" onclick="deleteDriver('${escapeHtml(driver.uid)}')">Remove</button>
               </div>
             </td>
           </tr>
@@ -585,6 +1033,404 @@
       renderDriversPagination(totalItems, startIdx, endIdx, totalPages);
     }
 
+    // =========================================================
+    // Modal 3: Assign Visitor Pass & Active/Auto-Reset Manager
+    // =========================================================
+    function getVisitorEntries() {
+      return Object.entries(driversData || {})
+        .filter(([, info]) => info && (info.passType || 'Member') === 'Visitor')
+        .map(([uid, info]) => ({ uid, ...info }))
+        .sort((a, b) => getVisitorCardLabel(a, a.uid).localeCompare(getVisitorCardLabel(b, b.uid)));
+    }
+
+    function openVisitorAssignModal(preselectUid = '', initialTab = 'assign') {
+      setFormError('vaFormError', '');
+      setFormSuccess('vaFormSuccess', '');
+      isSubmittingVisitor = false;
+
+      const form = document.getElementById('visitorAssignForm');
+      if (form) form.reset();
+
+      const autoChk = document.getElementById('autoResetToggle');
+      if (autoChk) autoChk.checked = autoResetEnabled;
+
+      setVisitorModalTab(initialTab === 'manage' ? 'manage' : 'assign');
+      refreshVisitorModalLists(false, preselectUid);
+      document.getElementById('visitorAssignModal').classList.add('open');
+    }
+
+    function closeVisitorAssignModal() {
+      document.getElementById('visitorAssignModal').classList.remove('open');
+      setFormError('vaFormError', '');
+      setFormSuccess('vaFormSuccess', '');
+      isSubmittingVisitor = false;
+    }
+
+    function setVisitorModalTab(tab) {
+      activeVisitorTab = tab === 'manage' ? 'manage' : 'assign';
+      const isAssign = activeVisitorTab === 'assign';
+
+      document.getElementById('vaTabAssignBtn').classList.toggle('active', isAssign);
+      document.getElementById('vaTabAssignBtn').setAttribute('aria-selected', String(isAssign));
+      document.getElementById('vaTabManageBtn').classList.toggle('active', !isAssign);
+      document.getElementById('vaTabManageBtn').setAttribute('aria-selected', String(!isAssign));
+
+      document.getElementById('vaAssignPanel').style.display = isAssign ? 'flex' : 'none';
+      document.getElementById('vaManagePanel').style.display = isAssign ? 'none' : 'flex';
+
+      document.getElementById('vaAssignSubmitBtn').style.display = isAssign ? 'inline-flex' : 'none';
+      document.getElementById('vaManualResetBtn').style.display = isAssign ? 'none' : 'inline-flex';
+
+      setFormError('vaFormError', '');
+      setFormSuccess('vaFormSuccess', '');
+
+      if (!isAssign) {
+        renderVisitorInspectCard();
+      } else {
+        syncAssignPassPreview();
+      }
+    }
+
+    function refreshVisitorModalLists(keepSelection = false, preferredUid = '') {
+      const visitors = getVisitorEntries();
+      const assignSel = document.getElementById('vaPassSelect');
+      const inspectSel = document.getElementById('vaInspectSelect');
+
+      const prevAssign = keepSelection ? assignSel.value : preferredUid;
+      const prevInspect = keepSelection ? inspectSel.value : preferredUid;
+
+      // 1. Populate Assign dropdown (Ready passes enabled, busy passes clearly labeled & disabled)
+      const readyVisitors = visitors.filter(v => getVisitorPassStatus(v.uid, v).canAssign);
+      if (visitors.length === 0) {
+        assignSel.innerHTML = '<option value="">No Visitor Passes registered yet</option>';
+        assignSel.disabled = true;
+      } else if (readyVisitors.length === 0) {
+        assignSel.innerHTML = '<option value="">All Visitor Passes are currently assigned</option>';
+        assignSel.disabled = true;
+      } else {
+        assignSel.disabled = false;
+        const chosenAssign = readyVisitors.some(v => v.uid === prevAssign) ? prevAssign : readyVisitors[0].uid;
+        assignSel.innerHTML = visitors.map(v => {
+          const st = getVisitorPassStatus(v.uid, v);
+          const lbl = `${st.cardLabel} (${v.uid})`;
+          if (st.canAssign) {
+            return `<option value="${escapeHtml(v.uid)}" ${v.uid === chosenAssign ? 'selected' : ''}>${escapeHtml(lbl)} - Ready</option>`;
+          }
+          const busyTag = st.state === 'in-use' ? 'In Use' : 'Assigned';
+          return `<option value="${escapeHtml(v.uid)}" disabled>${escapeHtml(lbl)} - ${busyTag} (${escapeHtml(st.activePlate || 'Active')})</option>`;
+        }).join('');
+      }
+
+      // 2. Populate Inspect/Reset dropdown (All visitor passes)
+      if (visitors.length === 0) {
+        inspectSel.innerHTML = '<option value="">No Visitor Passes registered yet</option>';
+        inspectSel.disabled = true;
+      } else {
+        inspectSel.disabled = false;
+        let chosenInspect = visitors.some(v => v.uid === prevInspect) ? prevInspect : '';
+        if (!chosenInspect) {
+          const firstAssigned = visitors.find(v => getVisitorPassStatus(v.uid, v).state !== 'ready');
+          chosenInspect = firstAssigned ? firstAssigned.uid : visitors[0].uid;
+        }
+        inspectSel.innerHTML = visitors.map(v => {
+          const st = getVisitorPassStatus(v.uid, v);
+          const tag = st.state === 'in-use' ? 'In Use' : (st.state === 'assigned' ? 'Assigned' : 'Blank Slate');
+          return `<option value="${escapeHtml(v.uid)}" ${v.uid === chosenInspect ? 'selected' : ''}>${escapeHtml(st.cardLabel)} (${escapeHtml(v.uid)}) - ${tag}</option>`;
+        }).join('');
+      }
+
+      syncAssignPassPreview();
+      renderVisitorInspectCard();
+    }
+
+    function syncAssignPassPreview() {
+      const sel = document.getElementById('vaPassSelect');
+      const hint = document.getElementById('vaPassHint');
+      const submitBtn = document.getElementById('vaAssignSubmitBtn');
+      const uid = sel ? sel.value : '';
+      const valid = Boolean(uid && driversData[uid] && getVisitorPassStatus(uid, driversData[uid]).canAssign);
+
+      if (submitBtn) submitBtn.disabled = !valid || isSubmittingVisitor;
+      if (hint) {
+        if (!uid) {
+          hint.textContent = 'Register a Visitor Pass first or clear an active pass under the "Active & Auto-Reset" tab.';
+        } else if (driversData[uid]?.active === false) {
+          hint.textContent = 'This pass is currently suspended and will automatically be set to Active when assigned.';
+        } else {
+          hint.textContent = 'Blank slate confirmed. Ready to assign to an incoming walk-in driver.';
+        }
+      }
+    }
+
+    async function submitVisitorAssign(e) {
+      e.preventDefault();
+      if (activeVisitorTab !== 'assign' || isSubmittingVisitor) return;
+
+      setFormError('vaFormError', '');
+      setFormSuccess('vaFormSuccess', '');
+
+      const uid = document.getElementById('vaPassSelect')?.value || '';
+      const driver = driversData[uid];
+      if (!uid || !driver || (driver.passType || 'Member') !== 'Visitor') {
+        setFormError('vaFormError', 'Select an available Visitor Pass RFID card first.');
+        return;
+      }
+
+      // Live safeguard check right before writing
+      const liveStatus = getVisitorPassStatus(uid, driver);
+      if (!liveStatus.canAssign) {
+        setFormError('vaFormError', `${liveStatus.cardLabel} (${uid}) is already assigned or in use. Choose another pass.`);
+        refreshVisitorModalLists(false);
+        return;
+      }
+
+      const guestName = document.getElementById('vaGuestName').value.trim().toUpperCase();
+      const plate = document.getElementById('vaPlateInput').value.trim().toUpperCase();
+      const vehicleType = document.getElementById('vaVehicleType').value === '2W' ? '2W' : '4W';
+      const contact = document.getElementById('vaContactInput').value.trim();
+      const model = document.getElementById('vaModelInput').value.trim().toUpperCase();
+
+      if (!guestName) {
+        setFormError('vaFormError', 'Enter the walk-in driver name.');
+        document.getElementById('vaGuestName').focus();
+        return;
+      }
+
+      if (plate.length < 4) {
+        setFormError('vaFormError', 'Enter a valid vehicle plate number (at least 4 characters).');
+        document.getElementById('vaPlateInput').focus();
+        return;
+      }
+
+      if (contact && contact.length !== 11) {
+        setFormError('vaFormError', 'Contact number must be 11 digits (e.g., 09171234567) or left blank.');
+        document.getElementById('vaContactInput').focus();
+        return;
+      }
+
+      // Duplicate plate safeguard across active subscribers and currently assigned visitor passes
+      const normPlate = normalizePlateKey(plate);
+      const dupDriver = Object.entries(driversData || {}).find(([otherUid, info]) => {
+        if (otherUid === uid || !info) return false;
+        const otherIsVisitor = (info.passType || 'Member') === 'Visitor';
+        if (otherIsVisitor && info.visitorState !== 'assigned' && !info.plate) return false;
+        return normalizePlateKey(info.plate) === normPlate;
+      });
+      if (dupDriver) {
+        const [dupUid, dupInfo] = dupDriver;
+        setFormError('vaFormError', `Plate "${plate}" is already registered or assigned to ${dupInfo.name || dupUid} (${dupUid}).`);
+        return;
+      }
+
+      const submitBtn = document.getElementById('vaAssignSubmitBtn');
+      isSubmittingVisitor = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Assigning...';
+      }
+
+      try {
+        const nowMs = Date.now();
+        const baselineExitTxId = liveStatus.lastPaidExitTx ? liveStatus.lastPaidExitTx.id : '';
+
+        const updatedRecord = {
+          passType: 'Visitor',
+          cardLabel: liveStatus.cardLabel,
+          name: guestName,
+          guestName: guestName,
+          contact: contact,
+          plate: plate,
+          vehicleType: vehicleType,
+          vehicleModel: model,
+          balance: 0,
+          active: true,
+          visitorState: 'assigned',
+          assignedAt: nowMs,
+          baselineExitTxId: baselineExitTxId,
+          lastReturnedTxId: driver.lastReturnedTxId || '',
+          updatedAt: nowMs
+        };
+
+        await Promise.all([
+          window.dbSet(`driverInfo/${uid}`, updatedRecord),
+          window.dbSet(`authorizedCards/${uid}`, true)
+        ]);
+
+        if (window.pushNotification) {
+          window.pushNotification(
+            'Visitor Pass Assigned',
+            `${liveStatus.cardLabel} (${uid}) assigned to ${guestName} (${plate}, ${vehicleType === '2W' ? '2-Wheeler' : '4-Wheelers+'}).`,
+            'driver&Vehicle.html',
+            'Drivers'
+          );
+        }
+
+        closeVisitorAssignModal();
+      } catch (err) {
+        console.error('Failed to assign visitor pass:', err);
+        setFormError('vaFormError', 'Could not assign visitor pass. Check your connection and try again.');
+      } finally {
+        isSubmittingVisitor = false;
+        if (submitBtn) {
+          submitBtn.textContent = 'Assign Pass & Authorize';
+          syncAssignPassPreview();
+        }
+      }
+    }
+
+    function renderVisitorInspectCard() {
+      const sel = document.getElementById('vaInspectSelect');
+      const card = document.getElementById('vaInspectCard');
+      const checkWrap = document.getElementById('vaReturnCheckWrap');
+      const checkBox = document.getElementById('vaReturnCheckbox');
+      const uid = sel ? sel.value : '';
+
+      if (!uid || !driversData[uid]) {
+        card.innerHTML = '<div class="va-empty">No Visitor Passes registered yet. Register one under "+ Register RFID Card".</div>';
+        if (checkWrap) checkWrap.style.display = 'none';
+        syncManualResetBtn();
+        return;
+      }
+
+      const driver = driversData[uid];
+      const info = getVisitorPassStatus(uid, driver);
+      const isSuspended = driver.active === false;
+
+      let pill = '<span class="visitor-state-pill ready">Blank Slate (Ready)</span>';
+      if (info.state === 'in-use') {
+        pill = '<span class="visitor-state-pill in-use">In Use (Locked)</span>';
+      } else if (info.state === 'assigned') {
+        pill = '<span class="visitor-state-pill assigned">Assigned Walk-In</span>';
+      }
+
+      let blockersHtml = '';
+      if (info.activeSlot) {
+        blockersHtml += `
+          <div class="va-blocker">
+            <strong>Active Bay Safeguard:</strong> Currently parked/reserved in <strong>Bay ${escapeHtml(info.activeSlot.id)}</strong>. Settle and clear the bay before resetting.
+            <a href="parkingMap.html?bay=${escapeHtml(info.activeSlot.id)}">Open Bay ${escapeHtml(info.activeSlot.id)} &rarr;</a>
+          </div>
+        `;
+      }
+      if (info.unpaidTx) {
+        blockersHtml += `
+          <div class="va-blocker">
+            <strong>Unpaid Ticket Safeguard:</strong> Ticket <strong>${escapeHtml(info.unpaidTx.id)}</strong> (&#8369;${escapeHtml((parseFloat(info.unpaidTx.amount) || 0).toFixed(2))}) is Unpaid. Settle payment first.
+            <a href="bill&Pricing.html">Open Billing &rarr;</a>
+          </div>
+        `;
+      }
+
+      const vehText = driver.vehicleType === '2W' ? '2-Wheeler' : (driver.vehicleType === '4W' ? '4-Wheelers+' : 'Unassigned');
+      const lastExitText = info.lastPaidExitTx
+        ? `${escapeHtml(info.lastPaidExitTx.id)} (Out: ${escapeHtml(info.lastPaidExitTx.timeOut)})`
+        : 'None recorded';
+
+      card.innerHTML = `
+        <div class="va-inspect-top">
+          <div>
+            <div class="topup-driver-name">${escapeHtml(info.cardLabel)}</div>
+            <div class="va-inspect-sub">UID: <span class="mono-num">${escapeHtml(uid)}</span> &bull; Gate Access: ${isSuspended ? 'Suspended' : 'Active'}</div>
+          </div>
+          ${pill}
+        </div>
+
+        <div class="va-meta-grid">
+          <div class="va-meta-cell">
+            <span>Assigned Driver</span>
+            <strong>${escapeHtml(info.hasAssignedData ? (info.guestName || driver.name) : 'None (Blank)')}</strong>
+          </div>
+          <div class="va-meta-cell">
+            <span>Plate &amp; Vehicle</span>
+            <strong>${escapeHtml(info.activePlate ? `${info.activePlate} (${vehText})` : 'None (Blank)')}</strong>
+          </div>
+          <div class="va-meta-cell">
+            <span>Active Bay</span>
+            <strong>${info.activeSlot ? `Bay ${escapeHtml(info.activeSlot.id)}` : 'Cleared'}</strong>
+          </div>
+          <div class="va-meta-cell">
+            <span>Last Paid Exit</span>
+            <strong>${lastExitText}</strong>
+          </div>
+        </div>
+
+        ${blockersHtml}
+      `;
+
+      const showManualReset = info.canReset && info.hasAssignedData;
+      if (checkWrap) checkWrap.style.display = showManualReset ? 'flex' : 'none';
+      if (!showManualReset && checkBox) checkBox.checked = false;
+      syncManualResetBtn();
+    }
+
+    function syncManualResetBtn() {
+      const btn = document.getElementById('vaManualResetBtn');
+      const sel = document.getElementById('vaInspectSelect');
+      const chk = document.getElementById('vaReturnCheckbox');
+      const uid = sel ? sel.value : '';
+
+      if (!btn || !uid || !driversData[uid] || isSubmittingVisitor) {
+        if (btn) btn.disabled = true;
+        return;
+      }
+
+      const info = getVisitorPassStatus(uid, driversData[uid]);
+      btn.disabled = !(info.canReset && info.hasAssignedData && chk && chk.checked);
+    }
+
+    async function manualResetSelectedPass() {
+      if (isSubmittingVisitor) return;
+      setFormError('vaFormError', '');
+      setFormSuccess('vaFormSuccess', '');
+
+      const uid = document.getElementById('vaInspectSelect')?.value || '';
+      const driver = driversData[uid];
+      if (!uid || !driver || (driver.passType || 'Member') !== 'Visitor') return;
+
+      const info = getVisitorPassStatus(uid, driver);
+      if (!info.canReset) {
+        setFormError('vaFormError', 'Blocked: Clear the active bay and settle any unpaid ticket before resetting.');
+        renderVisitorInspectCard();
+        return;
+      }
+
+      const btn = document.getElementById('vaManualResetBtn');
+      isSubmittingVisitor = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Resetting...';
+      }
+
+      try {
+        const blank = buildBlankVisitorRecord(uid, driver, info.lastPaidExitTx?.id || '');
+        await window.dbSet(`driverInfo/${uid}`, blank);
+
+        const chk = document.getElementById('vaReturnCheckbox');
+        if (chk) chk.checked = false;
+
+        setFormSuccess('vaFormSuccess', `${blank.cardLabel} (${uid}) reset to blank slate and ready for the next walk-in.`);
+        if (window.pushNotification) {
+          window.pushNotification(
+            'Visitor Pass Reset',
+            `${blank.cardLabel} (${uid}) manually reset to a blank slate.`,
+            'driver&Vehicle.html',
+            'Drivers'
+          );
+        }
+        refreshVisitorModalLists(true);
+      } catch (err) {
+        console.error('Manual visitor reset failed:', err);
+        setFormError('vaFormError', 'Could not reset visitor pass. Check your connection and try again.');
+      } finally {
+        isSubmittingVisitor = false;
+        if (btn) btn.textContent = 'Reset to Blank Slate';
+        syncManualResetBtn();
+      }
+    }
+
+    // =========================================================
+    // Modal 1: Register / Edit RFID Card
+    // =========================================================
     function setDriverModalMode(mode) {
       const normalized = mode === 'Visitor' ? 'Visitor' : 'Member';
       const isVisitor = normalized === 'Visitor';
@@ -614,7 +1460,7 @@
       const initBalInput = document.getElementById('initialBalanceInput');
 
       if (isVisitor) {
-        nameLabel.textContent = 'Pass Label / Name *';
+        nameLabel.textContent = 'Card Label / Pass Name *';
         nameInput.placeholder = 'e.g., Visitor Pass 01';
         memberSection.style.display = 'none';
         visitorInfoBox.style.display = 'block';
@@ -667,7 +1513,7 @@
         document.getElementById('modalTitle').textContent = 'Edit Driver & RFID Card';
         uidInput.value = uid;
         uidInput.disabled = true;
-        document.getElementById('driverNameInput').value = d.name || '';
+        document.getElementById('driverNameInput').value = passType === 'Visitor' ? getVisitorCardLabel(d, uid) : (d.name || '');
         document.getElementById('driverContactInput').value = d.contact || '';
         document.getElementById('plateNumberInput').value = d.plate || '';
         document.getElementById('vehicleTypeInput').value = d.vehicleType === '2W' ? '2W' : '4W';
@@ -718,6 +1564,29 @@
         return;
       }
 
+      const passType = document.getElementById('passTypeInput').value === 'Visitor' ? 'Visitor' : 'Member';
+      const isVisitor = passType === 'Visitor';
+      const cleanName = document.getElementById('driverNameInput').value.trim().toUpperCase();
+      const cleanPlate = isVisitor ? '' : document.getElementById('plateNumberInput').value.trim().toUpperCase();
+      const normPlate = normalizePlateKey(cleanPlate);
+
+      if (!isVisitor && normPlate) {
+        const duplicateEntry = Object.entries(driversData).find(([otherUid, info]) => {
+          if (otherUid === rawUid) return false;
+          if (!info || (info.passType || 'Member') === 'Visitor') return false;
+          return normalizePlateKey(info.plate) === normPlate;
+        });
+
+        if (duplicateEntry) {
+          const [dupUid, dupInfo] = duplicateEntry;
+          setFormError(
+            'driverFormError',
+            `Plate "${cleanPlate}" is already registered to ${dupInfo.name || 'another subscriber'} (UID: ${dupUid}).`
+          );
+          return;
+        }
+      }
+
       const saveBtn = document.getElementById('driverSaveBtn');
       isSavingDriver = true;
       if (saveBtn) {
@@ -726,28 +1595,46 @@
       }
 
       try {
-        const passType = document.getElementById('passTypeInput').value === 'Visitor' ? 'Visitor' : 'Member';
-        const isVisitor = passType === 'Visitor';
+        const prev = (editingUid && driversData[editingUid]) ? driversData[editingUid] : null;
         const isActive = document.getElementById('accessActiveToggle').checked;
         const existingBalance = isVisitor
           ? 0
-          : (editingUid && driversData[editingUid]
-              ? (Number(driversData[editingUid].balance) || 0)
-              : (Number(document.getElementById('initialBalanceInput').value) || 0));
+          : (prev
+              ? (Number(prev.balance) || 0)
+              : Math.max(0, Number(document.getElementById('initialBalanceInput').value) || 0));
 
         const selectedVeh = document.getElementById('vehicleTypeInput').value === '2W' ? '2W' : '4W';
+        const keepAssignedVisitor = isVisitor && prev && prev.visitorState === 'assigned';
 
-        const record = {
-          passType: passType,
-          name: document.getElementById('driverNameInput').value.trim().toUpperCase(),
-          contact: isVisitor ? '' : document.getElementById('driverContactInput').value.trim(),
-          plate: isVisitor ? '' : document.getElementById('plateNumberInput').value.trim().toUpperCase(),
-          vehicleType: isVisitor ? 'ANY' : selectedVeh,
-          vehicleModel: isVisitor ? '' : document.getElementById('vehicleModelInput').value.trim().toUpperCase(),
-          balance: existingBalance,
-          active: isActive,
-          updatedAt: Date.now()
-        };
+        const record = isVisitor
+          ? {
+              passType: 'Visitor',
+              cardLabel: cleanName,
+              name: keepAssignedVisitor ? (prev.guestName || prev.name || cleanName) : cleanName,
+              guestName: keepAssignedVisitor ? (prev.guestName || '') : '',
+              contact: keepAssignedVisitor ? (prev.contact || '') : '',
+              plate: keepAssignedVisitor ? (prev.plate || '') : '',
+              vehicleType: keepAssignedVisitor ? (prev.vehicleType || '4W') : 'ANY',
+              vehicleModel: keepAssignedVisitor ? (prev.vehicleModel || '') : '',
+              balance: 0,
+              active: isActive,
+              visitorState: keepAssignedVisitor ? 'assigned' : 'ready',
+              assignedAt: keepAssignedVisitor ? (prev.assignedAt || 0) : 0,
+              baselineExitTxId: keepAssignedVisitor ? (prev.baselineExitTxId || '') : '',
+              lastReturnedTxId: prev?.lastReturnedTxId || '',
+              updatedAt: Date.now()
+            }
+          : {
+              passType: 'Member',
+              name: cleanName,
+              contact: document.getElementById('driverContactInput').value.trim(),
+              plate: cleanPlate,
+              vehicleType: selectedVeh,
+              vehicleModel: document.getElementById('vehicleModelInput').value.trim().toUpperCase(),
+              balance: existingBalance,
+              active: isActive,
+              updatedAt: Date.now()
+            };
 
         await Promise.all([
           window.dbSet(`driverInfo/${rawUid}`, record),
@@ -756,11 +1643,13 @@
 
         if (window.pushNotification) {
           const subText = isVisitor
-            ? `${record.name} (Reusable Visitor Pass)`
+            ? `${cleanName} (Reusable Visitor Pass)`
             : `${record.name} (${record.plate}) • Balance: ${formatPHP(existingBalance)}`;
           window.pushNotification(
             editingUid ? 'RFID Card Updated' : 'New RFID Registered',
-            subText
+            subText,
+            'driver&Vehicle.html',
+            'Drivers'
           );
         }
 
@@ -776,6 +1665,9 @@
       }
     }
 
+    // =========================================================
+    // Modal 2: Top-Up / Load RFID Balance
+    // =========================================================
     function openLoadModal(uid) {
       const driver = driversData[uid];
       if (!driver || (driver.passType || 'Member') === 'Visitor') return;
@@ -876,7 +1768,9 @@
         if (window.pushNotification) {
           window.pushNotification(
             'RFID Balance Loaded',
-            '+' + formatPHP(addAmount) + ' (' + method + ') to ' + driver.name + ' • New Bal: ' + formatPHP(updatedBal)
+            '+' + formatPHP(addAmount) + ' (' + method + ') to ' + driver.name + ' • New Bal: ' + formatPHP(updatedBal),
+            'driver&Vehicle.html',
+            'Drivers'
           );
         }
 
@@ -906,10 +1800,20 @@
     async function deleteDriver(uid) {
       const driver = driversData[uid];
       const label = driver && driver.name ? `${driver.name} (${uid})` : uid;
+      const liveStatus = driver ? getVisitorPassStatus(uid, driver) : null;
+
+      let warningExtra = '';
+      if (liveStatus?.activeSlot) {
+        warningExtra += `\n\nWarning: This RFID card is currently linked to Bay ${liveStatus.activeSlot.id}.`;
+      }
+      if (liveStatus?.unpaidTx) {
+        warningExtra += `\nWarning: Ticket ${liveStatus.unpaidTx.id} is still Unpaid.`;
+      }
+
       const confirmed = typeof window.peConfirm === 'function'
         ? await window.peConfirm(
             'Remove RFID Card',
-            `Remove ${label} from the registry and immediately revoke gate access?`,
+            `Remove ${label} from the registry and immediately revoke gate access?${warningExtra}`,
             { confirmText: 'Remove Card', danger: true }
           )
         : confirm('Remove RFID card ' + uid + ' and revoke gate access?');
@@ -926,19 +1830,6 @@
       }
     }
 
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/[&<>"']/g, function(m) {
-        var map = {
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;'
-        };
-        return map[m];
-      });
-    }
-
     document.getElementById('driverModal').addEventListener('click', (e) => {
       if (e.target.id === 'driverModal') closeDriverModal();
     });
@@ -947,10 +1838,15 @@
       if (e.target.id === 'loadModal') closeLoadModal();
     });
 
+    document.getElementById('visitorAssignModal').addEventListener('click', (e) => {
+      if (e.target.id === 'visitorAssignModal') closeVisitorAssignModal();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (document.getElementById('driverModal').classList.contains('open')) closeDriverModal();
       if (document.getElementById('loadModal').classList.contains('open')) closeLoadModal();
+      if (document.getElementById('visitorAssignModal').classList.contains('open')) closeVisitorAssignModal();
     });
   </script>
 
