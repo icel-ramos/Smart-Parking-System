@@ -3,33 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Parking System - Dashboard</title>
+  <title>Park Easy - Dashboard</title>
   <link rel="stylesheet" href="global.css">
   <link rel="stylesheet" href="dashboard.css">
-  <style>
-    .chart-wrapper {
-      position: relative;
-      cursor: crosshair;
-      touch-action: pan-y;
-    }
-
-    .axis-label-x-sub {
-      font-size: 9.5px;
-      fill: #94a3b8;
-      text-anchor: middle;
-      font-weight: 500;
-    }
-
-    .chart-dot {
-      transition: r 0.12s ease, stroke-width 0.12s ease;
-    }
-
-    .chart-tooltip {
-      pointer-events: none;
-      white-space: nowrap;
-      z-index: 5;
-    }
-  </style>
 </head>
 <body>
 
@@ -92,10 +68,10 @@
           </div>
         </div>
         <div class="mini-bays" id="miniBaysContainer">
-          <span class="mini-bay available">1A-01</span>
-          <span class="mini-bay available">1A-02</span>
-          <span class="mini-bay available">1A-03</span>
-          <span class="mini-bay available">1A-04</span>
+          <a href="parkingMap.html" class="mini-bay available">1A-01</a>
+          <a href="parkingMap.html" class="mini-bay available">1A-02</a>
+          <a href="parkingMap.html" class="mini-bay available">1A-03</a>
+          <a href="parkingMap.html" class="mini-bay available">1A-04</a>
         </div>
       </div>
 
@@ -114,7 +90,7 @@
         </div>
       </div>
 
-      <!-- Card 3: Total Sessions Recorded in Period (Historical + Active) -->
+      <!-- Card 3: Total Sessions Recorded in Period -->
       <div class="kpi-box">
         <div>
           <div class="kpi-top">
@@ -129,7 +105,7 @@
         </div>
       </div>
 
-      <!-- Card 4: Collected Revenue vs Live Pending Fees -->
+      <!-- Card 4: Collected Revenue vs Clickable Pending Breakdown -->
       <div class="kpi-box">
         <div>
           <div class="kpi-top">
@@ -140,7 +116,16 @@
         </div>
         <div class="kpi-sub-row">
           <span>Pending (Live + Unpaid):</span>
-          <strong id="kpiPendingRev" style="color: #d97706;">&#8369;0</strong>
+          <button
+            type="button"
+            class="pending-trigger"
+            id="pendingBreakdownBtn"
+            onclick="openPendingModal()"
+            title="Inspect unpaid tickets and live occupied bays"
+          >
+            <span id="kpiPendingRev">&#8369;0</span>
+            <span aria-hidden="true">&#9662;</span>
+          </button>
         </div>
       </div>
     </section>
@@ -148,60 +133,58 @@
     <!-- Main 2-Column Workspace -->
     <section class="workspace-grid">
 
-      <!-- Left Column: Smooth Linear Graphical Summary -->
-      <div class="panel-card">
-        <div>
-          <div class="panel-header">
-            <div>
-              <h3 class="panel-title">Graphical Summary</h3>
-              <p class="panel-subtitle" id="chartSubtitle">Collected revenue (&#8369;) over the last 7 days</p>
-            </div>
-            <div class="chart-controls">
-              <select class="dropdown-inline" id="chartMetricSelect" onchange="updateChart()">
-                <option value="revenue">Revenue (&#8369;)</option>
-                <option value="parking">Vehicles Logged</option>
-              </select>
-            </div>
+      <!-- Left Column: Expanded Full-Container Graphical Summary -->
+      <div class="panel-card panel-card-chart">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">Graphical Summary</h3>
+            <p class="panel-subtitle" id="chartSubtitle">Collected revenue (&#8369;) over the last 7 days</p>
           </div>
+          <div class="chart-controls">
+            <select class="dropdown-inline" id="chartMetricSelect" onchange="updateChart()">
+              <option value="revenue">Revenue (&#8369;)</option>
+              <option value="parking">Vehicles Logged</option>
+            </select>
+          </div>
+        </div>
 
-          <div class="chart-wrapper" id="interactiveChart">
-            <svg class="chart-svg" id="summaryChartSvg" viewBox="0 0 620 242">
-              <defs>
-                <linearGradient id="grad4W" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22"/>
-                  <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.0"/>
-                </linearGradient>
-                <linearGradient id="grad2W" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
-                  <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
-                </linearGradient>
-              </defs>
+        <div class="chart-wrapper" id="interactiveChart">
+          <svg class="chart-svg" id="summaryChartSvg" viewBox="0 0 680 310" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="grad4W" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.0"/>
+              </linearGradient>
+              <linearGradient id="grad2W" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.26"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
 
-              <!-- Y-Axis Gridlines & Labels -->
-              <g id="chartGridGroup"></g>
+            <!-- Y-Axis Gridlines & Labels -->
+            <g id="chartGridGroup"></g>
 
-              <!-- Smooth Shaded Area Fills -->
-              <path id="area4W" d="" fill="url(#grad4W)"/>
-              <path id="area2W" d="" fill="url(#grad2W)"/>
+            <!-- Smooth Shaded Area Fills -->
+            <path id="area4W" d="" fill="url(#grad4W)"/>
+            <path id="area2W" d="" fill="url(#grad2W)"/>
 
-              <!-- Smooth Data Curves -->
-              <path id="path2W" d="" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path id="path4W" d="" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Smooth Data Curves -->
+            <path id="path2W" d="" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="path4W" d="" fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 
-              <!-- Hover Vertical Indicator Line -->
-              <line id="chartHoverLine" class="chart-hover-line" x1="0" y1="18" x2="0" y2="192" style="display: none;"/>
+            <!-- Hover Vertical Indicator Line -->
+            <line id="chartHoverLine" class="chart-hover-line" x1="0" y1="20" x2="0" y2="258" style="display: none;"/>
 
-              <!-- Data Dots & X-Axis Labels -->
-              <g id="chartDotsGroup"></g>
-              <g id="chartXAxisGroup"></g>
-            </svg>
+            <!-- Data Dots & X-Axis Labels -->
+            <g id="chartDotsGroup"></g>
+            <g id="chartXAxisGroup"></g>
+          </svg>
 
-            <div class="chart-tooltip" id="chartTooltip" style="display: none;">
-              <strong id="tooltipLabel">--</strong><br>
-              <span style="color:#60a5fa;" id="tooltip4W">4W+: &#8369;0</span> &bull;
-              <span style="color:#fbbf24;" id="tooltip2W">2W: &#8369;0</span>
-              <div style="color:#cbd5e1; font-size:0.72rem; margin-top:2px;" id="tooltipTotal">Total: &#8369;0</div>
-            </div>
+          <div class="chart-tooltip" id="chartTooltip" style="display: none;">
+            <strong id="tooltipLabel">--</strong><br>
+            <span style="color:#60a5fa;" id="tooltip4W">4W+: &#8369;0</span> &bull;
+            <span style="color:#fbbf24;" id="tooltip2W">2W: &#8369;0</span>
+            <div style="color:#cbd5e1; font-size:0.72rem; margin-top:2px;" id="tooltipTotal">Total: &#8369;0</div>
           </div>
         </div>
 
@@ -210,11 +193,11 @@
             <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span> 4-Wheelers+</span>
             <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> 2-Wheeler</span>
           </div>
-          <span id="chartPeakNote">Hover or tap points to inspect exact date and value</span>
+          <span class="chart-summary-stats" id="chartPeakNote">Hover or tap points to inspect values</span>
         </div>
       </div>
 
-      <!-- Right Column: Compact Breakdown Matrix & Recent Tickets -->
+      <!-- Right Column: Breakdown Matrix & Recent Tickets -->
       <div class="panel-card">
         <div>
           <div class="panel-header">
@@ -230,7 +213,7 @@
                 <tr>
                   <th>Category</th>
                   <th class="num" title="Vehicles currently parked in Floor 1 bays">Active Now</th>
-                  <th class="num" title="Total sessions logged during selected period">Logged Visits</th>
+                  <th class="num" title="Total sessions logged during selected period">Logged</th>
                   <th class="num">Paid Rev</th>
                   <th class="num">Pending</th>
                 </tr>
@@ -283,6 +266,60 @@
 
   </main>
 
+  <!-- Pending Revenue Breakdown Modal -->
+  <div class="pe-modal-backdrop" id="pendingModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="pendingModalTitle">
+    <div class="pe-modal-card pe-modal-wide pe-modal-structured" onclick="event.stopPropagation()">
+      <div class="pe-modal-header">
+        <div>
+          <h3 id="pendingModalTitle">Pending Revenue Breakdown</h3>
+          <p class="panel-subtitle" id="pendingModalSub">Live bay accruals and unpaid tickets</p>
+        </div>
+        <button type="button" class="pe-modal-close" onclick="closePendingModal()" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="pe-modal-body">
+        <div class="pm-summary-grid">
+          <div class="pm-sum-box">
+            <div class="pm-sum-label">Total Pending</div>
+            <div class="pm-sum-val" id="pmTotalAmt" style="color:#fbbf24;">&#8369;0</div>
+          </div>
+          <div class="pm-sum-box">
+            <div class="pm-sum-label">Live Bays</div>
+            <div class="pm-sum-val" id="pmLiveAmt">&#8369;0</div>
+          </div>
+          <div class="pm-sum-box">
+            <div class="pm-sum-label">Unpaid Tickets</div>
+            <div class="pm-sum-val" id="pmUnpaidAmt">&#8369;0</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="pm-sec-title">
+            <span>Active Bays (Live Accrued)</span>
+            <span id="pmLiveCount">0 bays</span>
+          </div>
+          <div class="pm-list" id="pmLiveList"></div>
+        </div>
+
+        <div>
+          <div class="pm-sec-title">
+            <span>Standalone Unpaid Tickets</span>
+            <span id="pmUnpaidCount">0 tickets</span>
+          </div>
+          <div class="pm-list" id="pmUnpaidList"></div>
+        </div>
+      </div>
+
+      <div class="pe-modal-footer">
+        <div class="pm-footer-links">
+          <a href="parkingMap.html">Parking Map</a>
+          <a href="bill&Pricing.html">Billing &amp; Pricing</a>
+        </div>
+        <button type="button" class="pe-modal-btn cancel" onclick="closePendingModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <span>&copy; 2026 Park Easy Smart Parking System. All rights reserved.</span>
     <div class="footer-links">
@@ -303,7 +340,8 @@
       status: 'available',
       vehicleType: '4w',
       ticketId: '',
-      entryTimeMs: 0
+      entryTimeMs: 0,
+      plate: ''
     }));
 
     const activeRates = {
@@ -311,15 +349,23 @@
       '4w': { firstHour: 40, extraHour: 20, dailyMax: 200 }
     };
 
-    // Chart SVG Coordinate Constants
-    const CHART_LEFT = 56;
-    const CHART_RIGHT = 598;
-    const CHART_TOP = 18;
-    const CHART_BOTTOM = 192;
+    let latestPendingItems = {
+      liveItems: [],
+      unpaidTickets: [],
+      totalPend: 0,
+      livePend: 0,
+      unpaidPend: 0
+    };
+
+    // Expanded SVG Coordinate Constants (Matches 680 x 310 viewBox)
+    const SVG_WIDTH = 680;
+    const CHART_LEFT = 58;
+    const CHART_RIGHT = 656;
+    const CHART_TOP = 20;
+    const CHART_BOTTOM = 258;
     const CHART_W = CHART_RIGHT - CHART_LEFT;
     const CHART_H = CHART_BOTTOM - CHART_TOP;
 
-    // Active rendered chart series state for accurate hover lookup
     let activeChartState = {
       labels: [],
       subLabels: [],
@@ -334,20 +380,22 @@
 
     function escapeHtml(str) {
       return String(str ?? '').replace(/[&<>"']/g, function(m) {
-        var map = {
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;'
-        };
-        return map[m];
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
       });
     }
 
     function formatPeso(amount) {
       const val = Math.round(Number(amount) || 0);
       return '₱' + val.toLocaleString('en-PH');
+    }
+
+    function formatElapsed(entryTimeMs) {
+      if (!entryTimeMs) return 'Just started';
+      const diffMin = Math.max(1, Math.floor((Date.now() - entryTimeMs) / 60000));
+      if (diffMin < 60) return `${diffMin}m elapsed`;
+      const hrs = Math.floor(diffMin / 60);
+      const mins = diffMin % 60;
+      return mins > 0 ? `${hrs}h ${mins}m elapsed` : `${hrs}h elapsed`;
     }
 
     function toLocalDateKey(dateObj) {
@@ -438,10 +486,12 @@
       refreshDashboard();
     });
 
-    // 3. Live Transactions & Revenue Analytics (/transactions)
+    // 3. Live Transactions & Revenue Analytics (/transactions) - Null-safe mapping
     window.dbListen('transactions', (txObj) => {
       allTransactions = txObj
-        ? Object.values(txObj).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+        ? Object.entries(txObj)
+            .map(([key, val]) => ({ ...(val || {}), id: val?.id || key }))
+            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
         : [];
       refreshDashboard();
     });
@@ -456,7 +506,7 @@
         if (validClass !== 'available') inUseCount++;
 
         const statusTitle = validClass.charAt(0).toUpperCase() + validClass.slice(1);
-        return `<span class="mini-bay ${validClass}" title="${slot.id}: ${statusTitle}">${slot.id}</span>`;
+        return `<a href="parkingMap.html?bay=${slot.id}" class="mini-bay ${validClass}" title="${slot.id}: ${statusTitle}">${slot.id}</a>`;
       }).join('');
 
       const total = liveSlots.length;
@@ -478,14 +528,14 @@
         if (mainValEl) mainValEl.className = 'kpi-main-val val-red';
         if (floorTagEl) {
           floorTagEl.className = 'kpi-tag tag-red';
-          floorTagEl.textContent = 'Floor 1 • Full';
+          floorTagEl.textContent = 'Floor 1 · Full';
         }
       } else if (occupancyRatio >= 0.75) {
         barEl.className = 'progress-bar bar-amber';
         if (mainValEl) mainValEl.className = 'kpi-main-val val-amber';
         if (floorTagEl) {
           floorTagEl.className = 'kpi-tag tag-amber';
-          floorTagEl.textContent = 'Floor 1 • Almost Full';
+          floorTagEl.textContent = 'Floor 1 · Almost Full';
         }
       } else {
         barEl.className = 'progress-bar';
@@ -524,20 +574,22 @@
       const last7Days = buildLast7DaysMeta(now);
       const last7KeySet = new Set(last7Days.map(d => d.key));
 
-      // Map transactions by ID for linking live bays
       const txById = {};
       allTransactions.forEach(tx => {
         if (tx && tx.id) txById[tx.id] = tx;
       });
 
-      // 1. Live Currently Parked & Live Accrued Pending Fees from /slots
       let active2W = 0;
       let active4W = 0;
       let reservedCount = 0;
       let availableCount = 0;
       let pend2W = 0;
       let pend4W = 0;
+      let livePend = 0;
+      let unpaidPend = 0;
 
+      const liveItems = [];
+      const unpaidTickets = [];
       const accountedTicketIds = new Set();
       const activeBillableSlotIds = new Set();
 
@@ -551,6 +603,7 @@
         const linkedTx = slot.ticketId ? txById[slot.ticketId] : null;
         const vehSource = slot.vehicleType || (linkedTx ? linkedTx.vehicle : '4w');
         const is2W = isTwoWheeler(vehSource);
+        const vehLabel = is2W ? '2-Wheeler' : '4-Wheelers+';
 
         if (slot.status === 'occupied') {
           if (is2W) active2W++;
@@ -559,17 +612,26 @@
           reservedCount++;
         }
 
-        // Live accrued fee for Occupied and Reserved bays
         if (slot.status === 'occupied' || slot.status === 'reserved') {
           activeBillableSlotIds.add(slot.id);
           if (slot.ticketId) accountedTicketIds.add(slot.ticketId);
           const liveFee = calculateSlotAccruedFee({ ...slot, vehicleType: is2W ? '2w' : '4w' });
           if (is2W) pend2W += liveFee;
           else pend4W += liveFee;
+          livePend += liveFee;
+
+          const plateLabel = slot.plate || linkedTx?.plate || `Bay ${slot.id}`;
+          liveItems.push({
+            slotId: slot.id,
+            statusLabel: slot.status === 'reserved' ? 'Reserved' : 'Occupied',
+            plate: plateLabel,
+            vehLabel,
+            elapsed: formatElapsed(slot.entryTimeMs),
+            amount: liveFee
+          });
         }
       });
 
-      // 2. Period Logged Visits, Collected Revenue, and Standalone Unpaid Tickets
       let logged2W = 0;
       let logged4W = 0;
       let completedCount = 0;
@@ -580,6 +642,7 @@
         const txDate = parseTxDate(tx, now);
         const txKey = toLocalDateKey(txDate);
         const is2W = isTwoWheeler(tx.vehicle);
+        const vehLabel = is2W ? '2-Wheeler' : '4-Wheelers+';
         const isPaid = tx.status === 'Paid';
         const amt = parseFloat(tx.amount) || 0;
 
@@ -597,6 +660,15 @@
             completedCount++;
           } else if (!accountedTicketIds.has(tx.id) && !activeBillableSlotIds.has(tx.slotId)) {
             pend2W += amt;
+            unpaidPend += amt;
+            unpaidTickets.push({
+              id: tx.id,
+              plate: tx.plate || 'UNASSIGNED',
+              vehLabel,
+              timeIn: tx.timeIn || '--:--',
+              slotId: tx.slotId || '',
+              amount: amt
+            });
           }
         } else {
           logged4W++;
@@ -605,15 +677,31 @@
             completedCount++;
           } else if (!accountedTicketIds.has(tx.id) && !activeBillableSlotIds.has(tx.slotId)) {
             pend4W += amt;
+            unpaidPend += amt;
+            unpaidTickets.push({
+              id: tx.id,
+              plate: tx.plate || 'UNASSIGNED',
+              vehLabel,
+              timeIn: tx.timeIn || '--:--',
+              slotId: tx.slotId || '',
+              amount: amt
+            });
           }
         }
       });
 
-      // Update Top KPI Strip
       const totalActive = active2W + active4W;
       const totalLogged = logged2W + logged4W;
       const totalRev = rev2W + rev4W;
       const totalPend = pend2W + pend4W;
+
+      latestPendingItems = {
+        liveItems,
+        unpaidTickets,
+        totalPend,
+        livePend,
+        unpaidPend
+      };
 
       document.getElementById('kpiActiveTotal').textContent = `${totalActive} Vehicle${totalActive === 1 ? '' : 's'}`;
       document.getElementById('kpiActive2W').textContent = active2W;
@@ -629,7 +717,6 @@
       document.getElementById('kpiCollectedRev').textContent = formatPeso(totalRev);
       document.getElementById('kpiPendingRev').textContent = formatPeso(totalPend);
 
-      // Update Breakdown Matrix Table
       document.getElementById('tbl2WActive').textContent = active2W;
       document.getElementById('tbl2WLogged').textContent = logged2W;
       document.getElementById('tbl2WRev').textContent = formatPeso(rev2W);
@@ -647,11 +734,102 @@
 
       renderRecentFeed();
       updateChart();
+
+      if (document.getElementById('pendingModalBackdrop').classList.contains('open')) {
+        renderPendingModalContents();
+      }
     }
+
+    function openPendingModal() {
+      renderPendingModalContents();
+      document.getElementById('pendingModalBackdrop').classList.add('open');
+    }
+
+    function closePendingModal() {
+      document.getElementById('pendingModalBackdrop').classList.remove('open');
+    }
+
+    function renderPendingModalContents() {
+      const { liveItems, unpaidTickets, totalPend, livePend, unpaidPend } = latestPendingItems;
+      const periodText = document.getElementById('globalPeriodSelect').selectedOptions[0]?.textContent || 'Selected Period';
+
+      document.getElementById('pendingModalSub').textContent = `Live bays + unpaid tickets (${periodText})`;
+      document.getElementById('pmTotalAmt').textContent = formatPeso(totalPend);
+      document.getElementById('pmLiveAmt').textContent = formatPeso(livePend);
+      document.getElementById('pmUnpaidAmt').textContent = formatPeso(unpaidPend);
+
+      document.getElementById('pmLiveCount').textContent = `${liveItems.length} bay${liveItems.length === 1 ? '' : 's'}`;
+      document.getElementById('pmUnpaidCount').textContent = `${unpaidTickets.length} ticket${unpaidTickets.length === 1 ? '' : 's'}`;
+
+      const liveListEl = document.getElementById('pmLiveList');
+      if (liveItems.length === 0) {
+        liveListEl.innerHTML = `<div class="pm-empty">No active occupied or reserved bays right now.</div>`;
+      } else {
+        liveListEl.innerHTML = liveItems.map(item => `
+          <div class="pm-item">
+            <div class="pm-item-main">
+              <div class="pm-item-top">
+                <span class="pm-item-plate">${escapeHtml(item.slotId)}</span>
+                <span class="pm-tag pm-tag-live">${escapeHtml(item.statusLabel)}</span>
+                <span class="pm-item-meta">${escapeHtml(item.vehLabel)}</span>
+              </div>
+              <div class="pm-item-meta">${escapeHtml(item.plate)} &bull; ${escapeHtml(item.elapsed)}</div>
+            </div>
+            <div class="pm-item-right">
+              <span class="pm-amt">${formatPeso(item.amount)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const unpaidListEl = document.getElementById('pmUnpaidList');
+      if (unpaidTickets.length === 0) {
+        unpaidListEl.innerHTML = `<div class="pm-empty">No standalone unpaid tickets in this period.</div>`;
+      } else {
+        unpaidListEl.innerHTML = unpaidTickets.map(t => {
+          const canQuickPay = typeof window.dbUpdate === 'function' && t.id;
+          return `
+            <div class="pm-item">
+              <div class="pm-item-main">
+                <div class="pm-item-top">
+                  <span class="pm-item-plate">${escapeHtml(t.plate)}</span>
+                  <span class="pm-tag pm-tag-unpaid">Unpaid</span>
+                  <span class="pm-item-meta">${escapeHtml(t.vehLabel)}</span>
+                </div>
+                <div class="pm-item-meta">ID: ${escapeHtml(t.id)} &bull; In: ${escapeHtml(t.timeIn)}${t.slotId ? ` &bull; Bay ${escapeHtml(t.slotId)}` : ''}</div>
+              </div>
+              <div class="pm-item-right">
+                <span class="pm-amt">${formatPeso(t.amount)}</span>
+                ${canQuickPay ? `<button type="button" class="pm-pay-btn" onclick="markTicketPaid('${escapeHtml(t.id)}')">Mark Paid</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function markTicketPaid(ticketId) {
+      if (!ticketId || typeof window.dbUpdate !== 'function') return;
+      const now = new Date();
+      const timeOutStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      window.dbUpdate(`transactions/${ticketId}`, {
+        status: 'Paid',
+        timeOut: timeOutStr,
+        paidAt: Date.now()
+      });
+      if (window.pushNotification) {
+        window.pushNotification('Ticket Settled', `Ticket ${ticketId} marked as Paid from Dashboard.`, 'bill&Pricing.html', 'Billing');
+      }
+    }
+
+    document.getElementById('pendingModalBackdrop').addEventListener('click', closePendingModal);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePendingModal();
+    });
 
     function renderRecentFeed() {
       const container = document.getElementById('recentTicketsFeed');
-      const recent = allTransactions.slice(0, 3);
+      const recent = allTransactions.slice(0, 4);
       if (recent.length === 0) {
         container.innerHTML = `<div class="feed-item"><span class="feed-meta">No tickets recorded yet. Add one in Billing &amp; Pricing.</span></div>`;
         return;
@@ -667,7 +845,7 @@
               <span class="feed-meta">${escapeHtml(vehText)} &bull; In: ${escapeHtml(tx.timeIn || '--:--')}</span>
             </div>
             <div class="feed-right">
-              ${formatPeso(tx.amount || 0)}
+              <span>${formatPeso(tx.amount || 0)}</span>
               <span class="feed-status ${isPaid ? 'paid' : 'unpaid'}">${escapeHtml(tx.status || 'Unpaid')}</span>
             </div>
           </div>
@@ -681,7 +859,6 @@
       const todayKey = toLocalDateKey(now);
       const isRev = metric === 'revenue';
 
-      // Mode A: Today (8 chronological 3-hour windows covering 00:00-23:59)
       if (period === 'today') {
         const labels = ['12AM', '3AM', '6AM', '9AM', '12PM', '3PM', '6PM', '9PM'];
         const ranges = [
@@ -719,7 +896,6 @@
         };
       }
 
-      // Mode B: Last 7 Days (Strict chronological calendar dates ending Today)
       if (period === 'week') {
         const days = buildLast7DaysMeta(now);
         const indexByKey = {};
@@ -756,7 +932,6 @@
         };
       }
 
-      // Mode C: All Time (Chronological daily or multi-day buckets from earliest record to Today)
       let earliestDay = new Date(todayStart.getTime() - 6 * 86400000);
       allTransactions.forEach(tx => {
         const d = startOfLocalDay(parseTxDate(tx, now));
@@ -814,7 +989,6 @@
         };
       }
 
-      // Longer history (> 12 days): 8 chronological date-range buckets
       const bucketCount = 8;
       const startMs = earliestDay.getTime();
       const endMs = todayStart.getTime() + 86400000 - 1;
@@ -874,7 +1048,6 @@
       return chosen * steps;
     }
 
-    // Monotone cubic Hermite spline (smooth curves that never overshoot below 0)
     function buildSmoothLinePath(pts) {
       if (!pts || pts.length === 0) return '';
       if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
@@ -941,7 +1114,16 @@
       const rawMax = Math.max(0, ...series.twoW, ...series.fourW);
       const maxVal = computeNiceMax(rawMax, isRev);
 
-      // 1. Render 5 Clean Horizontal Gridlines + Y-Axis Value Labels
+      // Update summary peak note in footer
+      const totals = series.labels.map((_, i) => (series.twoW[i] || 0) + (series.fourW[i] || 0));
+      const peakVal = Math.max(0, ...totals);
+      const peakIdx = totals.indexOf(peakVal);
+      const peakLabel = peakVal > 0 && peakIdx >= 0 ? series.labels[peakIdx] : '--';
+      document.getElementById('chartPeakNote').textContent = peakVal > 0
+        ? `Peak: ${isRev ? formatPeso(peakVal) : `${peakVal} logged`} (${peakLabel})`
+        : 'Hover or tap points to inspect exact values';
+
+      // 1. Horizontal Gridlines + Y-Axis Value Labels
       const gridGroup = document.getElementById('chartGridGroup');
       let gridHtml = '';
       const steps = 4;
@@ -954,12 +1136,12 @@
 
         gridHtml += `
           <line x1="${CHART_LEFT}" y1="${y}" x2="${CHART_RIGHT}" y2="${y}" class="${lineClass}"/>
-          <text x="${CHART_LEFT - 10}" y="${Number(y) + 3.5}" class="axis-label-y">${label}</text>
+          <text x="${CHART_LEFT - 10}" y="${Number(y) + 4}" class="axis-label-y">${label}</text>
         `;
       }
       gridGroup.innerHTML = gridHtml;
 
-      // 2. Compute Coordinates for 2W and 4W+
+      // 2. Coordinates for 2W and 4W+
       const count = series.labels.length;
       const stepX = count > 1 ? CHART_W / (count - 1) : 0;
 
@@ -989,7 +1171,7 @@
       document.getElementById('area2W').setAttribute('d', area2W);
       document.getElementById('area4W').setAttribute('d', area4W);
 
-      // 3. Render X-Axis Labels (Day + Date) & Data Point Dots
+      // 3. X-Axis Labels & Data Dots
       const xAxisGroup = document.getElementById('chartXAxisGroup');
       const dotsGroup = document.getElementById('chartDotsGroup');
 
@@ -999,13 +1181,13 @@
       series.labels.forEach((lbl, i) => {
         const x = (CHART_LEFT + i * stepX).toFixed(1);
         const sub = series.subLabels[i] || '';
-        xHtml += `<text x="${x}" y="${CHART_BOTTOM + 18}" class="axis-label-x">${escapeHtml(lbl)}</text>`;
+        xHtml += `<text x="${x}" y="${CHART_BOTTOM + 22}" class="axis-label-x">${escapeHtml(lbl)}</text>`;
         if (sub) {
-          xHtml += `<text x="${x}" y="${CHART_BOTTOM + 31}" class="axis-label-x-sub">${escapeHtml(sub)}</text>`;
+          xHtml += `<text x="${x}" y="${CHART_BOTTOM + 37}" class="axis-label-x-sub">${escapeHtml(sub)}</text>`;
         }
         dotsHtml += `
-          <circle class="chart-dot dot-2w" data-idx="${i}" cx="${pts2W[i].x}" cy="${pts2W[i].y}" r="3.5" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
-          <circle class="chart-dot dot-4w" data-idx="${i}" cx="${pts4W[i].x}" cy="${pts4W[i].y}" r="3.5" fill="#ffffff" stroke="#3b82f6" stroke-width="2"/>
+          <circle class="chart-dot dot-2w" data-idx="${i}" cx="${pts2W[i].x}" cy="${pts2W[i].y}" r="3.8" fill="#090d16" stroke="#f59e0b" stroke-width="2.2"/>
+          <circle class="chart-dot dot-4w" data-idx="${i}" cx="${pts4W[i].x}" cy="${pts4W[i].y}" r="3.8" fill="#090d16" stroke="#3b82f6" stroke-width="2.2"/>
         `;
       });
 
@@ -1037,7 +1219,7 @@
       const ctm = chartSvg.getScreenCTM();
       if (!ctm) {
         const rect = chartSvg.getBoundingClientRect();
-        return ((clientX - rect.left) / Math.max(1, rect.width)) * 620;
+        return ((clientX - rect.left) / Math.max(1, rect.width)) * SVG_WIDTH;
       }
       const pt = chartSvg.createSVGPoint();
       pt.x = clientX;
@@ -1049,7 +1231,7 @@
       const ctm = chartSvg.getScreenCTM();
       const wrapRect = chartBox.getBoundingClientRect();
       if (!ctm) {
-        return { x: (svgX / 620) * wrapRect.width, y: 10 };
+        return { x: (svgX / SVG_WIDTH) * wrapRect.width, y: 10 };
       }
       const pt = chartSvg.createSVGPoint();
       pt.x = svgX;
@@ -1064,8 +1246,8 @@
     function highlightChartDot(idx) {
       document.querySelectorAll('#chartDotsGroup .chart-dot').forEach(dot => {
         const isActive = Number(dot.dataset.idx) === idx;
-        dot.setAttribute('r', isActive ? '5.5' : '3.5');
-        dot.setAttribute('stroke-width', isActive ? '2.8' : '2');
+        dot.setAttribute('r', isActive ? '6' : '3.8');
+        dot.setAttribute('stroke-width', isActive ? '3' : '2.2');
       });
     }
 
@@ -1122,9 +1304,9 @@
 
       const anchorSvgY = Math.min(pt4.y, pt2.y);
       const pos = svgToWrapperCoords(snapSvgX, anchorSvgY);
-      const halfW = (tooltip.offsetWidth || 130) / 2;
+      const halfW = (tooltip.offsetWidth || 135) / 2;
       const safeLeft = Math.min(Math.max(pos.x, halfW + 8), Math.max(halfW + 8, chartBox.clientWidth - halfW - 8));
-      const safeTop = Math.max(6, Math.min(pos.y - (tooltip.offsetHeight || 56) - 12, chartBox.clientHeight - (tooltip.offsetHeight || 56) - 8));
+      const safeTop = Math.max(6, Math.min(pos.y - (tooltip.offsetHeight || 58) - 12, chartBox.clientHeight - (tooltip.offsetHeight || 58) - 8));
 
       tooltip.style.left = `${safeLeft}px`;
       tooltip.style.top = `${safeTop}px`;
