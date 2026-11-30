@@ -1,9 +1,31 @@
+// 0. Apply Saved Theme Immediately (Prevents Flash on Page Load)
+(function initThemeEarly() {
+  const saved = localStorage.getItem('parkEasyTheme') === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+})();
+
+window.getParkEasyTheme = function () {
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+};
+
+window.setParkEasyTheme = function (theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('parkEasyTheme', next);
+  if (typeof window._syncThemeSwitchUI === 'function') {
+    window._syncThemeSwitchUI();
+  }
+  window.dispatchEvent(new CustomEvent('parkeasy-theme-change', { detail: { theme: next } }));
+};
+
 // 1. Custom Vector SVG Icon Dictionary (24x24 Stroke Icons)
 const SVG_ICONS = {
   logo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>',
   menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
   bell: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
   user: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+  sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+  moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
   dashboard: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
   map: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
   hardware: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>',
@@ -232,7 +254,7 @@ function _resolveNotifRoute(title, message, explicitTarget) {
   return { url: "dashboard.html", label: "Dashboard" };
 }
 
-// 4. Initialize Icons, Clickable Header Bell, and Account Menu + Modal
+// 4. Initialize Icons, Clickable Header Bell, and Account Menu + Theme Switch
 document.addEventListener('DOMContentLoaded', () => {
   const isLoginPage = window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/');
   if (!isLoginPage) {
@@ -289,12 +311,38 @@ document.addEventListener('DOMContentLoaded', () => {
     <a href="comply&Setting.html" class="account-item">
       <span class="svg-icon">${SVG_ICONS.settings}</span> Compliance &amp; Settings
     </a>
+    <button type="button" class="account-item account-theme-toggle" id="menuThemeToggleBtn" role="switch" aria-checked="true">
+      <span class="account-theme-left">
+        <span class="svg-icon" id="menuThemeIcon">${SVG_ICONS.moon}</span>
+        <span id="menuThemeLabel">Dark Mode</span>
+      </span>
+      <span class="theme-switch-track" id="menuThemeTrack" aria-hidden="true">
+        <span class="theme-switch-thumb"></span>
+      </span>
+    </button>
     <button type="button" class="account-item danger" id="menuLogoutBtn">
       <span class="svg-icon">${SVG_ICONS.logout}</span> Sign Out
     </button>
   `;
   profileContainer.appendChild(accountDropdown);
   _syncAccountHeaderUI();
+
+  window._syncThemeSwitchUI = function () {
+    const isDark = window.getParkEasyTheme() === 'dark';
+    const btn = document.getElementById('menuThemeToggleBtn');
+    const icon = document.getElementById('menuThemeIcon');
+    const track = document.getElementById('menuThemeTrack');
+    if (btn) btn.setAttribute('aria-checked', String(isDark));
+    if (icon) icon.innerHTML = isDark ? SVG_ICONS.moon : SVG_ICONS.sun;
+    if (track) track.classList.toggle('is-on', isDark);
+  };
+  window._syncThemeSwitchUI();
+
+  document.getElementById('menuThemeToggleBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nextTheme = window.getParkEasyTheme() === 'dark' ? 'light' : 'dark';
+    window.setParkEasyTheme(nextTheme);
+  });
 
   function renderNotifications() {
     const items = JSON.parse(localStorage.getItem('parkEasyNotifs') || '[]');

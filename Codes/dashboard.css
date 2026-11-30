@@ -1,4 +1,4 @@
-/* Dark Control-Console Dashboard Layout */
+/* Control-Console Dashboard Layout (Dark Default + Light Mode Support) */
 .main-content {
   padding: 22px 28px;
   max-width: 1380px;
@@ -249,7 +249,7 @@
 
 .mini-bay:hover {
   transform: translateY(-1px);
-  filter: brightness(1.15);
+  filter: brightness(1.08);
 }
 
 .mini-bay.available {
@@ -381,6 +381,7 @@
 }
 
 .chart-dot {
+  fill: #090d16;
   transition: r 0.12s ease, stroke-width 0.12s ease;
 }
 
@@ -751,6 +752,235 @@
 
 .pm-footer-links a:hover {
   text-decoration: underline;
+}
+
+/* =========================================================
+   Light Mode Dashboard Overrides
+   ========================================================= */
+:root[data-theme="light"] .dash-toolbar-left h2,
+:root[data-theme="light"] .kpi-main-val,
+:root[data-theme="light"] .panel-title,
+:root[data-theme="light"] .kpi-sub-row strong,
+:root[data-theme="light"] .feed-plate,
+:root[data-theme="light"] .feed-right,
+:root[data-theme="light"] .pm-sum-val,
+:root[data-theme="light"] .pm-item-plate {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .kpi-main-val.val-amber {
+  color: #d97706;
+}
+
+:root[data-theme="light"] .kpi-main-val.val-red {
+  color: #dc2626;
+}
+
+:root[data-theme="light"] .dash-toolbar-left p,
+:root[data-theme="light"] .kpi-label,
+:root[data-theme="light"] .kpi-sub-row,
+:root[data-theme="light"] .panel-subtitle,
+:root[data-theme="light"] .chart-footer,
+:root[data-theme="light"] .chart-summary-stats,
+:root[data-theme="light"] .mini-feed-title,
+:root[data-theme="light"] .feed-meta,
+:root[data-theme="light"] .pm-sum-label,
+:root[data-theme="light"] .pm-sec-title,
+:root[data-theme="light"] .pm-item-meta {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .period-control,
+:root[data-theme="light"] .kpi-box,
+:root[data-theme="light"] .panel-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .period-control {
+  color: #475569;
+}
+
+:root[data-theme="light"] .dropdown-inline {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .dropdown-inline:hover,
+:root[data-theme="light"] .dropdown-inline:focus {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+:root[data-theme="light"] .dropdown-inline option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .kpi-tag {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+:root[data-theme="light"] .kpi-tag.live {
+  background: #dcfce7;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+:root[data-theme="light"] .kpi-tag.tag-amber {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+:root[data-theme="light"] .kpi-tag.tag-red {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .kpi-sub-row,
+:root[data-theme="light"] .chart-footer {
+  border-top-color: #f1f5f9;
+}
+
+:root[data-theme="light"] .pending-trigger {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+:root[data-theme="light"] .pending-trigger:hover {
+  background: #fde68a;
+}
+
+:root[data-theme="light"] .progress-bar-container {
+  background: #e2e8f0;
+}
+
+:root[data-theme="light"] .mini-bay.available {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+:root[data-theme="light"] .mini-bay.occupied {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+:root[data-theme="light"] .mini-bay.reserved {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+:root[data-theme="light"] .mini-bay.maintenance {
+  background: #e2e8f0;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="light"] .grid-line {
+  stroke: #e2e8f0;
+}
+
+:root[data-theme="light"] .axis-baseline {
+  stroke: #94a3b8;
+}
+
+:root[data-theme="light"] .axis-label-y,
+:root[data-theme="light"] .axis-label-x {
+  fill: #475569;
+}
+
+:root[data-theme="light"] .axis-label-x-sub {
+  fill: #64748b;
+}
+
+:root[data-theme="light"] .chart-dot {
+  fill: #ffffff;
+}
+
+:root[data-theme="light"] .chart-hover-line {
+  stroke: #94a3b8;
+}
+
+:root[data-theme="light"] .legend-item {
+  color: #334155;
+}
+
+:root[data-theme="light"] .breakdown-table th {
+  color: #64748b;
+  border-bottom-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .breakdown-table td {
+  color: #1e293b;
+  border-bottom-color: #f1f5f9;
+}
+
+:root[data-theme="light"] .breakdown-table tr.total-row td {
+  border-top-color: #cbd5e1;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+:root[data-theme="light"] .mini-feed {
+  border-top-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .mini-feed-title a,
+:root[data-theme="light"] .pm-footer-links a {
+  color: #2563eb;
+}
+
+:root[data-theme="light"] .feed-item,
+:root[data-theme="light"] .pm-sum-box,
+:root[data-theme="light"] .pm-item,
+:root[data-theme="light"] .pm-empty {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .feed-status.paid {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+:root[data-theme="light"] .feed-status.unpaid {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+:root[data-theme="light"] .pm-tag-live {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .pm-tag-unpaid {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .pm-amt {
+  color: #d97706;
+}
+
+:root[data-theme="light"] .pm-pay-btn {
+  background: #dcfce7;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+:root[data-theme="light"] .pm-pay-btn:hover {
+  background: #16a34a;
+  color: #ffffff;
 }
 
 /* Tablet & Mobile Responsive Breakpoints */
