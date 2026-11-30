@@ -39,7 +39,7 @@
     <div class="overview-header">
       <div>
         <h2>Live Parking Overview</h2>
-        <p>Monitor Floor 1 bay telemetry, manage reservations, run manual overrides, and settle active sessions.</p>
+        <p>Monitor Floor 1 bay telemetry, manage reservations, run manual overrides, and settle RFID tickets.</p>
       </div>
 
       <div class="bays-in-use-card">
@@ -150,7 +150,7 @@
       </div>
     </div>
 
-    <p class="footer-note">Select any parking bay above to reserve a bay, run a manual override check-in, update ticket details, settle fees, or toggle maintenance.</p>
+    <p class="footer-note">Select any parking bay above to reserve a bay, run a manual override check-in, update ticket details, settle an RFID ticket (Cash or Wallet), or toggle maintenance.</p>
   </main>
 
   <footer class="site-footer">
@@ -170,12 +170,15 @@
       "4w": { firstHour: 40, extraHour: 20, dailyMax: 200 }
     };
 
+    // Adjustable from Billing & Pricing (/rates/reservationSurcharge)
+    let reservationSurchargePct = 20;
+
     const floorsData = {
       1: [
-        { id: "1A-01", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "" },
-        { id: "1A-02", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "" },
-        { id: "1A-03", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "" },
-        { id: "1A-04", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "" }
+        { id: "1A-01", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "", isReservation: false },
+        { id: "1A-02", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "", isReservation: false },
+        { id: "1A-03", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "", isReservation: false },
+        { id: "1A-04", status: "available", entry: "--:--", entryTimeMs: 0, duration: "0m 0s", plate: "", vehicleType: "4w", ticketId: "", note: "", rfidUid: "", passType: "", isReservation: false }
       ]
     };
 
@@ -193,6 +196,23 @@
       if (idx !== -1) selectedIndex = idx;
     })();
 
+    function getLiveSlotById(slotId) {
+      return (floorsData[currentFloor] || []).find(s => s.id === slotId) || null;
+    }
+
+    function showNoticeModal(title, subtitle) {
+      if (typeof window.peForm === "function") {
+        return window.peForm({
+          title,
+          subtitle,
+          fields: [],
+          confirmText: "OK",
+          showCancel: false
+        });
+      }
+      return Promise.resolve();
+    }
+
     function normalizePlate(plate) {
       return String(plate || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
     }
@@ -202,34 +222,86 @@
     }
 
     function formatVehicleCode(vType) {
-      return (vType || "4w").toLowerCase().includes("2") ? "2W" : "4W+";
+      return String(vType || "4w").toLowerCase().includes("2") ? "2W" : "4W+";
     }
 
     function formatVehicleLabel(vType) {
-      return (vType || "4w").toLowerCase().includes("2") ? "2-Wheeler" : "4-Wheelers+";
+      return String(vType || "4w").toLowerCase().includes("2") ? "2-Wheeler" : "4-Wheelers+";
     }
 
-    function findMemberByPlate(plate) {
-      const target = normalizePlate(plate);
-      if (!target) return null;
-      for (const [uid, info] of Object.entries(driversRegistry)) {
-        if (!info || (info.passType || "Member") === "Visitor") continue;
-        if (normalizePlate(info.plate) === target) {
-          return { uid, ...info };
+    function isReservationSession(slot, tx = null) {
+      if (slot && (slot.status === "reserved" || slot.isReservation)) return true;
+      if (tx) {
+        if (tx.isReservation) return true;
+        if (String(tx.type || "").toLowerCase().includes("reservation")) return true;
+        if (Number(tx.surchargePct) > 0) return true;
+      }
+      return false;
+    }
+
+    function calculateRateFee({ vehicleType = "4w", entryTimeMs = 0, isReservation = false, customSurchargePct = null }) {
+      const rateKey = String(vehicleType || "4w").toLowerCase().includes("2") ? "2w" : "4w";
+      const rate = activeRates[rateKey] || activeRates["4w"];
+
+      let baseTotal = rate.firstHour;
+      if (entryTimeMs && Number.isFinite(Number(entryTimeMs))) {
+        const elapsedHours = Math.max(0, (Date.now() - Number(entryTimeMs)) / (1000 * 60 * 60));
+        const billableHours = Math.max(1, Math.ceil(elapsedHours));
+        baseTotal = rate.firstHour + Math.max(0, billableHours - 1) * rate.extraHour;
+        if (rate.dailyMax > 0 && baseTotal > rate.dailyMax) {
+          baseTotal = rate.dailyMax;
+        }
+      }
+
+      const pct = isReservation
+        ? (customSurchargePct !== null && Number.isFinite(Number(customSurchargePct)) ? Number(customSurchargePct) : reservationSurchargePct)
+        : 0;
+
+      const finalTotal = pct > 0 ? baseTotal * (1 + pct / 100) : baseTotal;
+      return {
+        baseTotal,
+        surchargePct: pct,
+        surchargeAmount: finalTotal - baseTotal,
+        total: Math.round(finalTotal * 100) / 100
+      };
+    }
+
+    function calculateAccruedFee(slot) {
+      if (!slot || (slot.status !== "occupied" && slot.status !== "reserved")) {
+        return 0;
+      }
+      const linkedTx = slot.ticketId ? transactionsRegistry[slot.ticketId] : null;
+      const isRes = isReservationSession(slot, linkedTx);
+      const customPct = linkedTx && linkedTx.surchargePct !== undefined ? Number(linkedTx.surchargePct) : null;
+      return calculateRateFee({
+        vehicleType: slot.vehicleType,
+        entryTimeMs: slot.entryTimeMs,
+        isReservation: isRes,
+        customSurchargePct: customPct
+      }).total;
+    }
+
+    function findDriverByUidOrPlate(rfidUid, plate) {
+      const normUid = normalizeUid(rfidUid);
+      if (normUid) {
+        const direct = driversRegistry[normUid] || driversRegistry[rfidUid];
+        if (direct) return { uid: normUid, ...direct };
+        for (const [uid, info] of Object.entries(driversRegistry)) {
+          if (info && normalizeUid(uid) === normUid) {
+            return { uid, ...info };
+          }
+        }
+      }
+      const targetPlate = normalizePlate(plate);
+      if (targetPlate) {
+        for (const [uid, info] of Object.entries(driversRegistry)) {
+          if (!info || (info.passType || "Member") === "Visitor") continue;
+          if (normalizePlate(info.plate) === targetPlate) {
+            return { uid, ...info };
+          }
         }
       }
       return null;
-    }
-
-    function findMemberForSlot(slot) {
-      if (slot.rfidUid && slot.passType !== "Visitor") {
-        const directUid = normalizeUid(slot.rfidUid);
-        const directRecord = driversRegistry[directUid] || driversRegistry[slot.rfidUid];
-        if (directRecord && (directRecord.passType || "Member") !== "Visitor") {
-          return { uid: directUid || slot.rfidUid, ...directRecord };
-        }
-      }
-      return findMemberByPlate(slot.plate);
     }
 
     function findActiveSlotUsingUid(uid, excludeSlotId = "") {
@@ -352,27 +424,6 @@
       return `${minutes}m ${seconds}s`;
     }
 
-    function calculateAccruedFee(slot) {
-      if (slot.status !== "occupied" && slot.status !== "reserved") {
-        return 0;
-      }
-      const rateKey = (slot.vehicleType || "4w").toLowerCase().includes("2") ? "2w" : "4w";
-      const rate = activeRates[rateKey] || activeRates["4w"];
-
-      if (!slot.entryTimeMs) {
-        return rate.firstHour;
-      }
-
-      const elapsedHours = Math.max(0, (Date.now() - slot.entryTimeMs) / (1000 * 60 * 60));
-      const billableHours = Math.max(1, Math.ceil(elapsedHours));
-      let total = rate.firstHour + Math.max(0, billableHours - 1) * rate.extraHour;
-
-      if (rate.dailyMax > 0 && total > rate.dailyMax) {
-        total = rate.dailyMax;
-      }
-      return total;
-    }
-
     function getCurrentTimeStr() {
       const now = new Date();
       return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -397,18 +448,35 @@
         }
       };
 
-      // 1. Check active bays in floorsData
       Object.values(floorsData).forEach(slots => {
         slots.forEach(s => checkId(s.ticketId));
       });
 
-      // 2. Check synced /transactions records from Firebase SDK listener
       Object.entries(transactionsRegistry || {}).forEach(([key, tx]) => {
         checkId(key);
         if (tx && tx.id) checkId(tx.id);
       });
 
       return `${prefix}${String(maxNum + 1).padStart(4, '0')}`;
+    }
+
+    function getOpenUnpaidTickets() {
+      return Object.entries(transactionsRegistry || {})
+        .map(([key, val]) => {
+          const v = val || {};
+          return {
+            ...v,
+            id: v.id || key,
+            rfidUid: normalizeUid(v.rfidUid || v.rfid || ""),
+            plate: v.plate || "UNASSIGNED",
+            vehicle: v.vehicle || "4-Wheelers+",
+            timeIn: v.timeIn || "--:--",
+            status: v.status || "Unpaid",
+            timestamp: Number(v.timestamp) || 0
+          };
+        })
+        .filter(tx => tx.status !== "Paid")
+        .sort((a, b) => b.timestamp - a.timestamp);
     }
 
     function renderDashboard() {
@@ -485,7 +553,7 @@
 
       const beamEl = document.getElementById("statBeam");
       if (currentSlot.status === "occupied") {
-        beamEl.textContent = "Occupied";
+        beamEl.textContent = currentSlot.isReservation ? "Occupied (Res.)" : "Occupied";
         beamEl.className = "stat-value text-red";
       } else if (currentSlot.status === "reserved") {
         beamEl.textContent = "Reserved";
@@ -543,10 +611,11 @@
       const isOcc = slot.status === "occupied";
       const isMaint = slot.status === "maintenance";
 
+      const openTicketsCount = getOpenUnpaidTickets().length;
       const canReserve = isAvail;
       const canMarkArrived = manualOverrideMode && (isRes || isAvail);
       const canAssignPlate = isOcc || isRes || isMaint;
-      const canSettle = isOcc || isRes;
+      const canSettle = isOcc || isRes || openTicketsCount > 0;
       const canFlagMaint = isAvail || isRes || isOcc;
       const canRestore = isMaint;
 
@@ -570,13 +639,25 @@
         arriveTag = "Override";
       }
 
+      const resTagLabel = reservationSurchargePct > 0 ? `+${reservationSurchargePct}% Rate` : "Ready";
+      const settleTitle = (isOcc || isRes)
+        ? "Settle Fee & Check Out (Cash / RFID)"
+        : "Settle Active RFID Ticket (Cash-In)";
+      const settleSub = (isOcc || isRes)
+        ? `Pick RFID Ticket ID to collect Cash/Wallet fee and release Bay ${slot.id}`
+        : (openTicketsCount > 0
+            ? `${openTicketsCount} unpaid RFID ticket${openTicketsCount === 1 ? "" : "s"} waiting for cash/wallet settlement`
+            : "No active bay session or unpaid RFID tickets to settle");
+
       const actions = [
         {
-          title: "Reserve Bay (Standard Rate)",
-          sub: canReserve ? "Lock bay and start reservation billing" : `Bay is already ${statusText.toLowerCase()}`,
+          title: `Reserve Bay (+${reservationSurchargePct}% Rate)`,
+          sub: canReserve
+            ? `Lock bay with verified RFID pass (+${reservationSurchargePct}% reservation surcharge)`
+            : `Bay is already ${statusText.toLowerCase()}`,
           icon: "lock",
           tone: "tone-blue",
-          tag: canReserve ? "Ready" : "Unavailable",
+          tag: canReserve ? resTagLabel : "Unavailable",
           enabled: canReserve,
           onClick: "reserveSlot()"
         },
@@ -593,7 +674,7 @@
           title: isMaint ? "Update Maintenance Details" : (slot.plate || isRes ? "Update Plate & Ticket" : "Assign Plate & Ticket"),
           sub: isMaint
             ? "Edit maintenance or incident note for this bay"
-            : (canAssignPlate ? "Edit plate, vehicle type, start time, ticket ID, and notes" : "Available for occupied, reserved, or maintenance bays"),
+            : (canAssignPlate ? "Edit plate, RFID card, vehicle type, start time, ticket ID, and notes" : "Available for occupied, reserved, or maintenance bays"),
           icon: "billing",
           tone: "tone-blue",
           tag: canAssignPlate ? "Ready" : "Unavailable",
@@ -601,11 +682,11 @@
           onClick: "assignPlateToOccupied()"
         },
         {
-          title: isRes ? "Settle Fee & Release Bay" : "Settle Fee & Check Out",
-          sub: canSettle ? "Collect accrued fee and return bay to auto mode" : "No active billable session on this bay",
+          title: settleTitle,
+          sub: settleSub,
           icon: "currency",
           tone: "tone-green",
-          tag: canSettle ? "Ready" : "Unavailable",
+          tag: canSettle ? (openTicketsCount > 0 ? `${openTicketsCount} Open` : "Ready") : "Unavailable",
           enabled: canSettle,
           onClick: "settleAndReleaseSlot()"
         },
@@ -668,6 +749,8 @@
       const slot = floorsData[currentFloor][selectedIndex];
       const isAvail = slot.status === "available";
       const isMaint = slot.status === "maintenance";
+      const linkedTx = slot.ticketId ? transactionsRegistry[slot.ticketId] : null;
+      const isRes = isReservationSession(slot, linkedTx);
       const fee = calculateAccruedFee(slot);
       const vLabel = formatVehicleLabel(slot.vehicleType);
       const statusLabel = slot.status.charAt(0).toUpperCase() + slot.status.slice(1);
@@ -675,6 +758,7 @@
       const rfidLabel = slot.rfidUid
         ? `${escapeHtml(slot.rfidUid)}${slot.passType ? ` (${escapeHtml(slot.passType)})` : ""}`
         : "Unlinked";
+      const rateModeLabel = isRes ? `Reservation (+${reservationSurchargePct}%)` : "Standard Rate";
 
       const bodyHtml = isAvail
         ? `<div class="bays-empty-state">Bay ${escapeHtml(slot.id)} is currently available. There are no active tickets, vehicle records, or notes for this bay.</div>`
@@ -692,6 +776,7 @@
               <div><strong>Plate:</strong> ${isMaint ? "N/A" : escapeHtml(slot.plate || "Unassigned")} ${!isMaint ? `(${vLabel})` : ""}</div>
               <div><strong>Ticket ID:</strong> ${isMaint ? "N/A" : escapeHtml(slot.ticketId || "Not Assigned")}</div>
               <div><strong>RFID Pass:</strong> ${isMaint ? "N/A" : rfidLabel}</div>
+              <div><strong>Rate Tier:</strong> ${isMaint ? "N/A" : escapeHtml(rateModeLabel)}</div>
               <div><strong>Start Time:</strong> ${isMaint ? "--:--" : escapeHtml(slot.entry || "--:--")}</div>
               <div><strong>Duration:</strong> ${isMaint ? "N/A" : escapeHtml(formatElapsed(slot.entryTimeMs))}</div>
             </div>
@@ -749,16 +834,18 @@
       }
     }
 
-    // 1. Reserve a Bay (Requires Verified Subscriber Pass or Verified Walk-In Visitor Pass)
+    // 1. Reserve a Bay (Applies Adjustable Reservation Surcharge + Requires Verified RFID Pass)
     function reserveSlot() {
       const slot = floorsData[currentFloor][selectedIndex];
+      const rate4WRes = calculateRateFee({ vehicleType: "4w", isReservation: true }).total;
+      const rate2WRes = calculateRateFee({ vehicleType: "2w", isReservation: true }).total;
 
       const backdrop = document.createElement("div");
       backdrop.className = "pe-modal-backdrop";
       backdrop.innerHTML = `
         <div class="pe-modal-card pe-modal-wide" role="dialog" aria-modal="true">
           <h3 class="pe-modal-title">Reserve Bay ${escapeHtml(slot.id)}</h3>
-          <p class="pe-modal-subtitle">Verify an active RFID pass to lock this bay at the standard rate.</p>
+          <p class="pe-modal-subtitle">Verify an active RFID pass to lock this bay. Reservation parking includes a +${reservationSurchargePct}% rate hike (configurable in Billing &amp; Pricing).</p>
 
           <div class="pe-mode-switch" role="tablist" aria-label="Customer pass type">
             <button type="button" class="pe-mode-btn active" id="modeMemberBtn" role="tab" aria-selected="true">
@@ -815,10 +902,10 @@
               </div>
 
               <div class="pe-modal-field">
-                <label for="resVehicleType">Vehicle Category</label>
+                <label for="resVehicleType">Vehicle Category (Includes +${reservationSurchargePct}% Reservation Hike)</label>
                 <select id="resVehicleType" class="pe-modal-select">
-                  <option value="4w">4-Wheelers+ (₱${activeRates["4w"].firstHour.toFixed(2)} first hr)</option>
-                  <option value="2w">2-Wheeler (₱${activeRates["2w"].firstHour.toFixed(2)} first hr)</option>
+                  <option value="4w">4-Wheelers+ (₱${rate4WRes.toFixed(2)} first hr · Base ₱${activeRates["4w"].firstHour.toFixed(2)} + ${reservationSurchargePct}%)</option>
+                  <option value="2w">2-Wheeler (₱${rate2WRes.toFixed(2)} first hr · Base ₱${activeRates["2w"].firstHour.toFixed(2)} + ${reservationSurchargePct}%)</option>
                 </select>
               </div>
 
@@ -986,6 +1073,14 @@
 
       backdrop.querySelector("#reserveBayForm").addEventListener("submit", (e) => {
         e.preventDefault();
+
+        const liveSlot = getLiveSlotById(slot.id);
+        if (!liveSlot || liveSlot.status !== "available") {
+          setStatus("error", `Bay ${slot.id} changed to "${liveSlot ? liveSlot.status : "unavailable"}" while this dialog was open. Close and choose another bay.`);
+          submitBtn.disabled = true;
+          return;
+        }
+
         if (!verifiedCard) {
           runLookup();
           return;
@@ -1001,6 +1096,12 @@
           return;
         }
 
+        const dupRfidSlot = findActiveSlotUsingUid(verifiedCard.uid, slot.id);
+        if (dupRfidSlot) {
+          setStatus("error", `RFID card ${verifiedCard.uid} is already assigned to Bay ${dupRfidSlot.id}.`);
+          return;
+        }
+
         const dupPlateSlot = findActiveSlotUsingPlate(cleanPlate, slot.id);
         if (dupPlateSlot) {
           setStatus("error", `Plate "${cleanPlate}" is already active in Bay ${dupPlateSlot.id}.`);
@@ -1010,7 +1111,8 @@
         submitBtn.disabled = true;
 
         const vehicleType = vehSelect.value === "2w" ? "2w" : "4w";
-        const rateAmount = activeRates[vehicleType].firstHour.toFixed(2);
+        const rateCalc = calculateRateFee({ vehicleType, isReservation: true });
+        const rateAmount = rateCalc.total.toFixed(2);
         const resolvedNote = noteInput.value.trim() || `${verifiedCard.name} (${isVisitor ? "Walk-In" : "Subscriber"})`;
 
         const nowMs = Date.now();
@@ -1021,12 +1123,15 @@
           id: ticketId,
           slotId: slot.id,
           plate: cleanPlate,
+          rfid: verifiedCard.uid,
           rfidUid: verifiedCard.uid,
           passType: activeMode,
           vehicle: formatVehicleLabel(vehicleType),
           timeIn: timeStr,
           timeOut: "--:--",
           amount: rateAmount,
+          isReservation: true,
+          surchargePct: reservationSurchargePct,
           status: "Unpaid",
           type: isVisitor ? "Walk-In Reservation" : "Subscriber Reservation",
           timestamp: nowMs
@@ -1037,6 +1142,7 @@
           forced: true,
           mode: "manual",
           light: "red",
+          isReservation: true,
           plate: cleanPlate,
           rfidUid: verifiedCard.uid,
           passType: activeMode,
@@ -1050,7 +1156,7 @@
         if (window.pushNotification) {
           window.pushNotification(
             "Bay Reserved",
-            `Bay ${slot.id} reserved for ${cleanPlate} (${verifiedCard.name} · ${ticketId}).`,
+            `Bay ${slot.id} reserved for ${cleanPlate} (${verifiedCard.name} · ${ticketId} · +${reservationSurchargePct}%).`,
             `parkingMap.html?bay=${slot.id}`,
             "Parking Map"
           );
@@ -1067,7 +1173,7 @@
       if (!manualOverrideMode) return;
       const slot = floorsData[currentFloor][selectedIndex];
 
-      // Case A: Reserved Bay -> Confirm Arrival with Bay Details, RFID & Auto-Assigned Ticket
+      // Case A: Reserved Bay -> Confirm Arrival (Preserves Reservation Surcharge Flag)
       if (slot.status === "reserved") {
         const autoTicketId = slot.ticketId || generateSequentialTicketId(slot.rfidUid);
         const entryTime = (slot.entry && slot.entry !== "--:--") ? slot.entry : getCurrentTimeStr();
@@ -1078,7 +1184,7 @@
         backdrop.innerHTML = `
           <div class="pe-modal-card pe-modal-wide" role="dialog" aria-modal="true">
             <h3 class="pe-modal-title">Manual Override: Confirm Arrival</h3>
-            <p class="pe-modal-subtitle">Verify the reserved vehicle details below and transition Bay ${escapeHtml(slot.id)} to Occupied.</p>
+            <p class="pe-modal-subtitle">Verify the reserved RFID vehicle details below and transition Bay ${escapeHtml(slot.id)} to Occupied (reservation rate +${reservationSurchargePct}% stays applied).</p>
 
             <div class="ov-bay-summary">
               <div class="ov-sum-cell">
@@ -1102,7 +1208,7 @@
             <form id="overrideArriveForm">
               <div class="pe-modal-fields">
                 <div class="pe-modal-field">
-                  <label for="ovResRfid">RFID Card Number (UID)</label>
+                  <label for="ovResRfid">RFID Card Number (UID) *</label>
                   <input
                     type="text"
                     id="ovResRfid"
@@ -1110,6 +1216,7 @@
                     value="${escapeHtml(slot.rfidUid || "")}"
                     placeholder="e.g., A1B2C3D4"
                     style="text-transform: uppercase;"
+                    required
                   />
                 </div>
                 <div class="ov-two-col">
@@ -1176,9 +1283,22 @@
           const errEl = backdrop.querySelector("#ovResError");
           errEl.style.display = "none";
 
+          const liveSlot = getLiveSlotById(slot.id);
+          if (!liveSlot || liveSlot.status !== "reserved") {
+            errEl.textContent = `Bay ${slot.id} is no longer reserved (current status: ${liveSlot ? liveSlot.status : "unknown"}). Close this dialog to refresh.`;
+            errEl.style.display = "block";
+            return;
+          }
+
           const cleanRfid = normalizeUid(backdrop.querySelector("#ovResRfid").value);
           const cleanPlate = backdrop.querySelector("#ovResPlate").value.trim().toUpperCase();
           const cleanNote = backdrop.querySelector("#ovResNote").value.trim() || "Parked (Override)";
+
+          if (cleanRfid.length < 4) {
+            errEl.textContent = "Every vehicle requires an RFID card UID (at least 4 hex characters).";
+            errEl.style.display = "block";
+            return;
+          }
 
           if (!cleanPlate) {
             errEl.textContent = "Please enter the vehicle plate number.";
@@ -1186,29 +1306,37 @@
             return;
           }
 
-          if (cleanRfid) {
-            const dupRfid = findActiveSlotUsingUid(cleanRfid, slot.id);
-            if (dupRfid) {
-              errEl.textContent = `RFID card ${cleanRfid} is already assigned to Bay ${dupRfid.id}.`;
-              errEl.style.display = "block";
-              return;
-            }
+          const dupRfid = findActiveSlotUsingUid(cleanRfid, slot.id);
+          if (dupRfid) {
+            errEl.textContent = `RFID card ${cleanRfid} is already assigned to Bay ${dupRfid.id}.`;
+            errEl.style.display = "block";
+            return;
           }
 
-          const finalTicketId = slot.ticketId || generateSequentialTicketId(cleanRfid);
-          const entryTimeMs = slot.entryTimeMs || Date.now();
-          const currentFee = calculateAccruedFee(slot).toFixed(2);
+          const dupPlate = findActiveSlotUsingPlate(cleanPlate, slot.id);
+          if (dupPlate) {
+            errEl.textContent = `Plate "${cleanPlate}" is already active in Bay ${dupPlate.id}.`;
+            errEl.style.display = "block";
+            return;
+          }
+
+          const finalTicketId = liveSlot.ticketId || generateSequentialTicketId(cleanRfid);
+          const entryTimeMs = liveSlot.entryTimeMs || Date.now();
+          const currentFee = calculateAccruedFee(liveSlot).toFixed(2);
 
           window.dbUpdate(`transactions/${finalTicketId}`, {
             id: finalTicketId,
             slotId: slot.id,
             plate: cleanPlate,
+            rfid: cleanRfid,
             rfidUid: cleanRfid,
-            passType: slot.passType || "Member",
-            vehicle: formatVehicleLabel(slot.vehicleType),
+            passType: liveSlot.passType || "Member",
+            vehicle: formatVehicleLabel(liveSlot.vehicleType),
             timeIn: entryTime,
             timeOut: "--:--",
             amount: currentFee,
+            isReservation: true,
+            surchargePct: reservationSurchargePct,
             status: "Unpaid",
             type: "Reserved Arrival (Override)",
             note: cleanNote,
@@ -1220,6 +1348,7 @@
             forced: true,
             mode: "manual",
             light: "red",
+            isReservation: true,
             plate: cleanPlate,
             rfidUid: cleanRfid,
             ticketId: finalTicketId,
@@ -1242,7 +1371,7 @@
         return;
       }
 
-      // Case B: Available Bay -> Manual Override Check-In with RFID Card, Bay Details & Auto-Assigned Ticket
+      // Case B: Available Bay -> Manual Override Check-In (RFID Card Required + Bay Details + Auto-Assigned Ticket)
       if (slot.status !== "available") return;
 
       const startTimePreview = getCurrentTimeStr();
@@ -1253,7 +1382,7 @@
       backdrop.innerHTML = `
         <div class="pe-modal-card pe-modal-wide" role="dialog" aria-modal="true">
           <h3 class="pe-modal-title">Manual Override Check-In: Bay ${escapeHtml(slot.id)}</h3>
-          <p class="pe-modal-subtitle">Enter an RFID card number and bay details to force-occupy this bay and automatically generate a ticket.</p>
+          <p class="pe-modal-subtitle">Verify an RFID card (Subscriber or Walk-In Visitor Pass) and bay details to force-occupy this bay and auto-assign a ticket.</p>
 
           <div class="ov-bay-summary">
             <div class="ov-sum-cell">
@@ -1286,7 +1415,7 @@
           <form id="overrideCheckInForm" novalidate>
             <div class="pe-modal-fields">
               <div class="pe-modal-field">
-                <label for="ovRfidInput" id="ovRfidLabel">RFID Card Number (UID) or Plate *</label>
+                <label for="ovRfidInput" id="ovRfidLabel">Subscriber RFID Card Number (UID) or Plate *</label>
                 <div class="pe-lookup-row">
                   <input
                     type="text"
@@ -1295,6 +1424,7 @@
                     placeholder="e.g., 1033DC56 or ABC 1234"
                     style="text-transform: uppercase;"
                     autocomplete="off"
+                    required
                   />
                   <button
                     type="button"
@@ -1310,14 +1440,9 @@
                   </button>
                 </div>
                 <div id="ovLookupStatus" class="pe-lookup-status idle">
-                  Click the search icon to verify RFID card registration, or enable direct override below.
+                  Click the search icon to verify the RFID card in Drivers &amp; Vehicles.
                 </div>
               </div>
-
-              <label class="ov-direct-toggle">
-                <input type="checkbox" id="ovAllowDirect">
-                <span>Allow unregistered / direct manual RFID card override</span>
-              </label>
 
               <div class="ov-two-col">
                 <div class="pe-modal-field">
@@ -1376,7 +1501,6 @@
       const rfidInput = backdrop.querySelector("#ovRfidInput");
       const lookupBtn = backdrop.querySelector("#ovLookupBtn");
       const lookupStatus = backdrop.querySelector("#ovLookupStatus");
-      const allowDirectChk = backdrop.querySelector("#ovAllowDirect");
       const plateInput = backdrop.querySelector("#ovPlateInput");
       const vehSelect = backdrop.querySelector("#ovVehicleType");
       const noteInput = backdrop.querySelector("#ovNoteInput");
@@ -1390,32 +1514,24 @@
       };
 
       const refreshTicketPreview = () => {
-        const uidCandidate = verifiedCard
-          ? verifiedCard.uid
-          : (allowDirectChk.checked ? normalizeUid(rfidInput.value) : "");
+        const uidCandidate = verifiedCard ? verifiedCard.uid : "";
         ticketPreviewEl.textContent = generateSequentialTicketId(uidCandidate);
       };
 
       const updateSubmitState = () => {
         const plateReady = plateInput.value.trim().length >= 3;
-        if (allowDirectChk.checked) {
-          submitBtn.disabled = !plateReady;
-        } else {
-          submitBtn.disabled = !(verifiedCard && plateReady);
-        }
+        submitBtn.disabled = !(verifiedCard && plateReady);
         refreshTicketPreview();
       };
 
       const resetVerification = () => {
         verifiedCard = null;
-        if (!allowDirectChk.checked) {
-          setStatus(
-            "idle",
-            activeMode === "Visitor"
-              ? "Click the search icon to verify an active Visitor Pass RFID card."
-              : "Click the search icon to verify Subscriber RFID card or plate."
-          );
-        }
+        setStatus(
+          "idle",
+          activeMode === "Visitor"
+            ? "Click the search icon to verify an active Visitor Pass RFID card."
+            : "Click the search icon to verify Subscriber RFID card or plate."
+        );
         updateSubmitState();
       };
 
@@ -1482,26 +1598,14 @@
       modeVisitorBtn.addEventListener("click", () => switchMode("Visitor"));
       lookupBtn.addEventListener("click", runLookup);
 
-      allowDirectChk.addEventListener("change", () => {
-        formErrEl.style.display = "none";
-        if (allowDirectChk.checked) {
-          setStatus("valid", "Direct manual override enabled. Enter RFID card number (optional) and vehicle plate.");
-        } else {
-          resetVerification();
-        }
-        updateSubmitState();
-      });
-
       rfidInput.addEventListener("input", () => {
         if (verifiedCard || lookupStatus.classList.contains("error")) {
-          if (!allowDirectChk.checked) resetVerification();
-          else verifiedCard = null;
+          resetVerification();
         }
-        updateSubmitState();
       });
 
       rfidInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !allowDirectChk.checked) {
+        if (e.key === "Enter") {
           e.preventDefault();
           runLookup();
         }
@@ -1529,7 +1633,15 @@
         e.preventDefault();
         formErrEl.style.display = "none";
 
-        if (!allowDirectChk.checked && !verifiedCard) {
+        const liveSlot = getLiveSlotById(slot.id);
+        if (!liveSlot || liveSlot.status !== "available") {
+          formErrEl.textContent = `Bay ${slot.id} changed to "${liveSlot ? liveSlot.status : "unavailable"}" while this dialog was open. Close and inspect the live bay first.`;
+          formErrEl.style.display = "block";
+          submitBtn.disabled = true;
+          return;
+        }
+
+        if (!verifiedCard) {
           runLookup();
           return;
         }
@@ -1542,17 +1654,12 @@
           return;
         }
 
-        const cleanRfid = verifiedCard
-          ? normalizeUid(verifiedCard.uid)
-          : normalizeUid(rfidInput.value);
-
-        if (cleanRfid) {
-          const dupRfidSlot = findActiveSlotUsingUid(cleanRfid, slot.id);
-          if (dupRfidSlot) {
-            formErrEl.textContent = `RFID card ${cleanRfid} is already assigned to Bay ${dupRfidSlot.id}.`;
-            formErrEl.style.display = "block";
-            return;
-          }
+        const cleanRfid = normalizeUid(verifiedCard.uid);
+        const dupRfidSlot = findActiveSlotUsingUid(cleanRfid, slot.id);
+        if (dupRfidSlot) {
+          formErrEl.textContent = `RFID card ${cleanRfid} is already assigned to Bay ${dupRfidSlot.id}.`;
+          formErrEl.style.display = "block";
+          return;
         }
 
         const dupPlateSlot = findActiveSlotUsingPlate(cleanPlate, slot.id);
@@ -1566,12 +1673,8 @@
 
         const vehicleType = vehSelect.value === "2w" ? "2w" : "4w";
         const rateAmount = activeRates[vehicleType].firstHour.toFixed(2);
-        const passType = verifiedCard
-          ? ((verifiedCard.passType || activeMode) === "Visitor" ? "Visitor" : "Member")
-          : (activeMode === "Visitor" ? "Visitor" : "Manual");
-        const resolvedNote = noteInput.value.trim() || (
-          verifiedCard ? `${verifiedCard.name} (Manual Override)` : "Manual Override Check-In"
-        );
+        const passType = (verifiedCard.passType || activeMode) === "Visitor" ? "Visitor" : "Member";
+        const resolvedNote = noteInput.value.trim() || `${verifiedCard.name} (Manual Override)`;
 
         const nowMs = Date.now();
         const timeStr = getCurrentTimeStr();
@@ -1581,12 +1684,15 @@
           id: ticketId,
           slotId: slot.id,
           plate: cleanPlate,
+          rfid: cleanRfid,
           rfidUid: cleanRfid,
           passType,
           vehicle: formatVehicleLabel(vehicleType),
           timeIn: timeStr,
           timeOut: "--:--",
           amount: rateAmount,
+          isReservation: false,
+          surchargePct: 0,
           status: "Unpaid",
           type: "Manual Override Check-In",
           note: resolvedNote,
@@ -1598,6 +1704,7 @@
           forced: true,
           mode: "manual",
           light: "red",
+          isReservation: false,
           plate: cleanPlate,
           rfidUid: cleanRfid,
           passType,
@@ -1623,16 +1730,21 @@
       rfidInput.focus();
     }
 
+    // Overnight-safe time parser: rolls back 1 day if entered time is >5 mins in the future
     function timeStrToTodayMs(timeStr, fallbackMs) {
       if (!timeStr || !timeStr.includes(":")) return fallbackMs || Date.now();
       const [h, m] = timeStr.split(":").map(Number);
       if (isNaN(h) || isNaN(m)) return fallbackMs || Date.now();
-      const d = new Date();
+      const nowMs = Date.now();
+      const d = new Date(nowMs);
       d.setHours(h, m, 0, 0);
+      if (d.getTime() > nowMs + 5 * 60 * 1000) {
+        d.setDate(d.getDate() - 1);
+      }
       return d.getTime();
     }
 
-    // 3. Update ALL Details
+    // 3. Update ALL Details (With Duplicate Plate/RFID/Ticket & Live Bay Safeguards)
     async function assignPlateToOccupied() {
       const slot = floorsData[currentFloor][selectedIndex];
 
@@ -1646,6 +1758,12 @@
           ]
         });
         if (!res) return;
+
+        const liveMaintSlot = getLiveSlotById(slot.id);
+        if (!liveMaintSlot || liveMaintSlot.status !== "maintenance") {
+          await showNoticeModal("Bay Status Changed", `Bay ${slot.id} is no longer under maintenance.`);
+          return;
+        }
 
         window.dbUpdate(`slots/${slot.id}`, { note: res.note });
         if (window.pushNotification) {
@@ -1663,7 +1781,7 @@
         confirmText: "Save Changes",
         fields: [
           { name: "plate", label: "Vehicle Plate Number", value: slot.plate || "", placeholder: "e.g., ABC 1234", required: true, uppercase: true },
-          { name: "rfidUid", label: "RFID Card Number (Optional)", value: slot.rfidUid || "", placeholder: "e.g., 1033DC56", uppercase: true },
+          { name: "rfidUid", label: "RFID Card Number (UID)", value: slot.rfidUid || "", placeholder: "e.g., 1033DC56", uppercase: true },
           {
             name: "vehicleType",
             label: "Vehicle Category",
@@ -1675,39 +1793,81 @@
             ]
           },
           { name: "entry", label: "Start Time", type: "time", value: defaultTime, required: true },
-          { name: "ticketId", label: "Ticket ID", value: defaultTicket, placeholder: "e.g., TKT-1033DC56-20261130-0001", required: true, uppercase: true },
+          { name: "ticketId", label: "Ticket ID", value: defaultTicket, placeholder: "e.g., TKT-1033DC56-20261201-0001", required: true, uppercase: true },
           { name: "note", label: "Driver Name / Note / Details", value: slot.note || "", placeholder: "e.g., Juan Dela Cruz, VIP, or special instructions" }
         ]
       });
       if (!result) return;
 
-      const cleanPlate = result.plate;
+      const liveSlot = getLiveSlotById(slot.id);
+      if (!liveSlot || (liveSlot.status !== "occupied" && liveSlot.status !== "reserved")) {
+        await showNoticeModal(
+          "Bay No Longer Active",
+          `Bay ${slot.id} changed to "${liveSlot ? liveSlot.status : "available"}" while editing. Changes were not saved.`
+        );
+        return;
+      }
+
+      const cleanPlate = result.plate.trim().toUpperCase();
       const cleanRfid = normalizeUid(result.rfidUid);
+      const newTicketId = (result.ticketId || defaultTicket).trim().toUpperCase();
+
+      const dupPlateSlot = findActiveSlotUsingPlate(cleanPlate, slot.id);
+      if (dupPlateSlot) {
+        await showNoticeModal(
+          "Duplicate Plate Number",
+          `Plate "${cleanPlate}" is already assigned to active Bay ${dupPlateSlot.id}. Edit cancelled to prevent duplicate billing.`
+        );
+        return;
+      }
+
+      if (cleanRfid) {
+        const dupRfidSlot = findActiveSlotUsingUid(cleanRfid, slot.id);
+        if (dupRfidSlot) {
+          await showNoticeModal(
+            "Duplicate RFID Card",
+            `RFID card ${cleanRfid} is already assigned to active Bay ${dupRfidSlot.id}. Edit cancelled.`
+          );
+          return;
+        }
+      }
+
+      if (newTicketId !== liveSlot.ticketId && transactionsRegistry && transactionsRegistry[newTicketId]) {
+        await showNoticeModal(
+          "Ticket ID Already Exists",
+          `Ticket "${newTicketId}" already exists in the transactions database. Choose a unique Ticket ID to avoid overwriting past records.`
+        );
+        return;
+      }
+
       const vehicleType = result.vehicleType === "2w" ? "2w" : "4w";
       const timeIn = result.entry || defaultTime;
-      const entryTimeMs = (timeIn === slot.entry && slot.entryTimeMs)
-        ? slot.entryTimeMs
-        : timeStrToTodayMs(timeIn, slot.entryTimeMs);
-      const newTicketId = result.ticketId || defaultTicket;
-      const cleanNote = result.note || (slot.status === "reserved" ? "Reserved" : "");
-      const currentFee = calculateAccruedFee({ ...slot, vehicleType, entryTimeMs }).toFixed(2);
+      const entryTimeMs = (timeIn === liveSlot.entry && liveSlot.entryTimeMs)
+        ? liveSlot.entryTimeMs
+        : timeStrToTodayMs(timeIn, liveSlot.entryTimeMs);
+      const cleanNote = result.note || (liveSlot.status === "reserved" ? "Reserved" : "");
+      const isRes = isReservationSession(liveSlot, transactionsRegistry[liveSlot.ticketId]);
+      const currentFee = calculateRateFee({ vehicleType, entryTimeMs, isReservation: isRes }).total.toFixed(2);
 
-      if (slot.ticketId && slot.ticketId !== newTicketId && typeof window.dbSet === "function") {
-        window.dbSet(`transactions/${slot.ticketId}`, null);
+      if (liveSlot.ticketId && liveSlot.ticketId !== newTicketId && typeof window.dbSet === "function") {
+        window.dbSet(`transactions/${liveSlot.ticketId}`, null);
       }
 
       window.dbUpdate(`transactions/${newTicketId}`, {
         id: newTicketId,
         slotId: slot.id,
         plate: cleanPlate,
+        rfid: cleanRfid,
         rfidUid: cleanRfid,
-        passType: slot.passType || "",
+        passType: liveSlot.passType || "",
         vehicle: formatVehicleLabel(vehicleType),
         timeIn,
         timeOut: "--:--",
         amount: currentFee,
+        isReservation: isRes,
+        surchargePct: isRes ? reservationSurchargePct : 0,
         status: "Unpaid",
-        type: slot.status === "reserved" ? "Reservation" : "Walk-In",
+        type: isRes ? "Reservation" : "Walk-In",
         note: cleanNote,
         timestamp: entryTimeMs
       });
@@ -1812,7 +1972,8 @@
 
       if (isOccupied) {
         const vehicleType = result.vehicleType === "2w" ? "2w" : "4w";
-        const finalFee = calculateAccruedFee({ ...slot, vehicleType }).toFixed(2);
+        const isRes = isReservationSession(slot, transactionsRegistry[slot.ticketId]);
+        const finalFee = calculateRateFee({ vehicleType, entryTimeMs: slot.entryTimeMs, isReservation: isRes }).total.toFixed(2);
         const timeOutStr = getCurrentTimeStr();
         const timeInStr = (slot.entry && slot.entry !== "--:--") ? slot.entry : timeOutStr;
         const ticketId = slot.ticketId || generateSequentialTicketId(slot.rfidUid);
@@ -1822,12 +1983,16 @@
           id: ticketId,
           slotId: slot.id,
           plate: finalPlate,
+          rfid: slot.rfidUid || "",
           rfidUid: slot.rfidUid || "",
           passType: slot.passType || "",
           vehicle: formatVehicleLabel(vehicleType),
           timeIn: timeInStr,
           timeOut: timeOutStr,
           amount: finalFee,
+          isReservation: isRes,
+          surchargePct: isRes ? reservationSurchargePct : 0,
+          paymentMethod: "Cash",
           status: "Paid",
           timestamp: slot.entryTimeMs || Date.now()
         });
@@ -1839,11 +2004,21 @@
 
         if (action.startsWith('transfer:')) {
           const targetBayId = action.split(':')[1];
+          const liveTarget = getLiveSlotById(targetBayId);
+          if (!liveTarget || liveTarget.status !== "available") {
+            await showNoticeModal(
+              "Transfer Target Occupied",
+              `Bay ${targetBayId} is no longer available. Re-open maintenance options to pick another bay or settle/void the reservation.`
+            );
+            return;
+          }
+
           window.dbUpdate(`slots/${targetBayId}`, {
             status: "reserved",
             forced: true,
             mode: "manual",
             light: "red",
+            isReservation: true,
             plate: slot.plate || "RESERVED",
             rfidUid: slot.rfidUid || "",
             passType: slot.passType || "",
@@ -1881,12 +2056,16 @@
             id: ticketId,
             slotId: slot.id,
             plate: slot.plate || `BAY-${slot.id}`,
+            rfid: slot.rfidUid || "",
             rfidUid: slot.rfidUid || "",
             passType: slot.passType || "",
             vehicle: formatVehicleLabel(slot.vehicleType),
             timeIn: (slot.entry && slot.entry !== "--:--") ? slot.entry : timeOutStr,
             timeOut: timeOutStr,
             amount: accruedFee,
+            isReservation: true,
+            surchargePct: reservationSurchargePct,
+            paymentMethod: "Cash",
             status: "Paid",
             timestamp: slot.entryTimeMs || Date.now()
           });
@@ -1899,6 +2078,7 @@
         forced: true,
         mode: "manual",
         light: "red",
+        isReservation: false,
         plate: "",
         rfidUid: "",
         passType: "",
@@ -1913,109 +2093,332 @@
       }
     }
 
-    // 5. Settle accrued parking/reservation fee (supports RFID prepaid wallet if linked to an active Subscriber)
-    async function settleAndReleaseSlot() {
+    // 5. Ticket-Based Settlement Modal (Attendant picks active RFID Ticket ID for Cash-In or RFID Wallet)
+    function settleAndReleaseSlot() {
       const slot = floorsData[currentFloor][selectedIndex];
-      const feeNum = calculateAccruedFee(slot);
-      const finalFee = feeNum.toFixed(2);
-      const timeOutStr = getCurrentTimeStr();
-      const matchedMember = findMemberForSlot(slot);
-      const currentMemberBal = matchedMember ? (Number(matchedMember.balance) || 0) : 0;
-      const isMemberActive = Boolean(matchedMember && matchedMember.active !== false);
-      const canUseRfid = Boolean(isMemberActive && currentMemberBal >= feeNum);
+      const isBayBillable = slot.status === "occupied" || slot.status === "reserved";
+      const openTickets = getOpenUnpaidTickets();
 
-      let paymentMethod = "Cash";
-      if (canUseRfid) {
-        const choice = await window.peForm({
-          title: `Settle & Release Bay ${slot.id}`,
-          subtitle: `Matched Subscriber: ${matchedMember.name} (${matchedMember.uid}) · Balance: ₱${currentMemberBal.toFixed(2)}`,
-          confirmText: `Settle ₱${finalFee}`,
-          fields: [
-            {
-              name: "paymentMethod",
-              label: "Settlement Method",
-              type: "select",
-              value: "RFID",
-              options: [
-                { value: "RFID", label: `Deduct from RFID Wallet (New Bal: ₱${(currentMemberBal - feeNum).toFixed(2)})` },
-                { value: "Cash", label: "Cash / Over-the-Counter" }
-              ]
-            }
-          ]
-        });
-        if (!choice) return;
-        paymentMethod = choice.paymentMethod || "RFID";
-      } else {
-        const extraNote = isMemberActive
-          ? `\n\nMatched Subscriber ${matchedMember.name} has ₱${currentMemberBal.toFixed(2)} (insufficient for ₱${finalFee}). Collect Cash at the counter.`
-          : "";
-        const confirmed = await window.peConfirm(
-          `Settle & Release Bay ${slot.id}`,
-          `Confirm payment of ₱${finalFee} for ${slot.plate || 'this vehicle'} and restore Bay ${slot.id} to Available?${extraNote}`,
-          { confirmText: `Settle ₱${finalFee}` }
-        );
-        if (!confirmed) return;
+      if (!isBayBillable && openTickets.length === 0) {
+        showNoticeModal("Nothing to Settle", "There are no active bay sessions or unpaid RFID tickets to settle.");
+        return;
       }
 
-      const ticketId = slot.ticketId || generateSequentialTicketId(slot.rfidUid);
+      // Auto-match ticket linked to this bay (by ticketId, slotId, or rfidUid)
+      let defaultTicketKey = "__BAY_ONLY__";
+      const matchedTicket = openTickets.find(t =>
+        (slot.ticketId && t.id === slot.ticketId) ||
+        (t.slotId && t.slotId === slot.id) ||
+        (slot.rfidUid && t.rfidUid && normalizeUid(t.rfidUid) === normalizeUid(slot.rfidUid))
+      );
 
-      window.dbUpdate(`transactions/${ticketId}`, {
-        id: ticketId,
-        slotId: slot.id,
-        plate: slot.plate || `BAY-${slot.id}`,
-        rfidUid: slot.rfidUid || (matchedMember ? matchedMember.uid : ""),
-        passType: slot.passType || (matchedMember ? "Member" : ""),
-        vehicle: formatVehicleLabel(slot.vehicleType),
-        timeIn: slot.entry !== "--:--" ? slot.entry : timeOutStr,
-        timeOut: timeOutStr,
-        amount: finalFee,
-        paymentMethod,
-        status: "Paid",
-        timestamp: slot.entryTimeMs || Date.now()
+      if (matchedTicket) {
+        defaultTicketKey = matchedTicket.id;
+      } else if (openTickets.length > 0) {
+        defaultTicketKey = openTickets[0].id;
+      }
+
+      const ticketOptionsHtml = [
+        ...openTickets.map(t => {
+          const bayTag = t.slotId ? ` · Bay ${t.slotId}` : "";
+          const rfidTag = t.rfidUid ? ` · RFID ${t.rfidUid}` : "";
+          const resTag = isReservationSession(null, t) ? " · [RES]" : "";
+          return `<option value="${escapeHtml(t.id)}" ${t.id === defaultTicketKey ? "selected" : ""}>${escapeHtml(t.id)} | ${escapeHtml(t.plate)}${escapeHtml(rfidTag)} (In: ${escapeHtml(t.timeIn)}${escapeHtml(bayTag)})${resTag}</option>`;
+        }),
+        ...(isBayBillable
+          ? [`<option value="__BAY_ONLY__" ${defaultTicketKey === "__BAY_ONLY__" ? "selected" : ""}>Unlinked Bay ${escapeHtml(slot.id)} Session (Generate New Ticket)</option>`]
+          : [])
+      ].join("");
+
+      const backdrop = document.createElement("div");
+      backdrop.className = "pe-modal-backdrop";
+      backdrop.innerHTML = `
+        <div class="pe-modal-card pe-modal-wide" role="dialog" aria-modal="true">
+          <h3 class="pe-modal-title">Settle Parking Fee (Cash / RFID)</h3>
+          <p class="pe-modal-subtitle">Select the driver's active RFID Ticket ID below to calculate Time-In to Time-Out charges and settle payment.</p>
+
+          <form id="settleTicketForm" novalidate>
+            <div class="pe-modal-fields">
+              <div class="pe-modal-field">
+                <label for="settleTicketSelect">Active Unpaid RFID Ticket (TKT ID) *</label>
+                <select id="settleTicketSelect" class="pe-modal-select mono-num">
+                  ${ticketOptionsHtml}
+                </select>
+              </div>
+
+              <div class="ov-bay-summary">
+                <div class="ov-sum-cell">
+                  <span>RFID Card &amp; Plate</span>
+                  <strong class="mono-num" id="stSumRfid">--</strong>
+                </div>
+                <div class="ov-sum-cell">
+                  <span>Time-In &amp; Elapsed</span>
+                  <strong class="mono-num" id="stSumTime">--</strong>
+                </div>
+                <div class="ov-sum-cell">
+                  <span>Vehicle &amp; Rate Tier</span>
+                  <strong id="stSumRate">--</strong>
+                </div>
+                <div class="ov-sum-cell">
+                  <span>Total Amount Due</span>
+                  <strong class="mono-num ov-ticket-highlight" id="stSumAmount">&#8369;0.00</strong>
+                </div>
+              </div>
+
+              <div id="stDriverStatus" class="pe-lookup-status idle">
+                Inspecting RFID pass balance...
+              </div>
+
+              <div class="pe-modal-field">
+                <label for="stPaymentMethod">Settlement Method</label>
+                <select id="stPaymentMethod" class="pe-modal-select">
+                  <option value="Cash">Cash (Counter Cash-In)</option>
+                </select>
+              </div>
+
+              ${isBayBillable ? `
+                <label class="ov-direct-toggle">
+                  <input type="checkbox" id="stReleaseBayChk" checked>
+                  <span>Release Bay ${escapeHtml(slot.id)} back to Available (Auto ESP32 sensor)</span>
+                </label>
+              ` : ""}
+            </div>
+
+            <div class="pe-lookup-status idle" style="margin-bottom: 12px; font-weight: 500;">
+              Sensor Note: Ensure the vehicle has cleared the bay IR sensor so the ESP32 does not re-detect it as occupied.
+            </div>
+
+            <div class="pe-modal-error" id="stError"></div>
+
+            <div class="pe-modal-actions">
+              <button type="button" class="pe-modal-btn cancel" id="stCancelBtn">Cancel</button>
+              <button type="submit" class="pe-modal-btn confirm" id="stConfirmBtn">Settle Payment</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      document.body.appendChild(backdrop);
+      requestAnimationFrame(() => backdrop.classList.add("open"));
+
+      const ticketSelect = backdrop.querySelector("#settleTicketSelect");
+      const sumRfidEl = backdrop.querySelector("#stSumRfid");
+      const sumTimeEl = backdrop.querySelector("#stSumTime");
+      const sumRateEl = backdrop.querySelector("#stSumRate");
+      const sumAmtEl = backdrop.querySelector("#stSumAmount");
+      const driverStatusEl = backdrop.querySelector("#stDriverStatus");
+      const payMethodSelect = backdrop.querySelector("#stPaymentMethod");
+      const releaseBayChk = backdrop.querySelector("#stReleaseBayChk");
+      const errEl = backdrop.querySelector("#stError");
+      const confirmBtn = backdrop.querySelector("#stConfirmBtn");
+
+      let currentCalc = null;
+
+      function computeSelectedSettlement() {
+        const chosenId = ticketSelect.value;
+        const tx = chosenId !== "__BAY_ONLY__" ? openTickets.find(t => t.id === chosenId) : null;
+
+        const rfidUid = tx ? tx.rfidUid : normalizeUid(slot.rfidUid);
+        const plate = tx ? tx.plate : (slot.plate || `BAY-${slot.id}`);
+        const vehSource = tx ? tx.vehicle : slot.vehicleType;
+        const entryTimeMs = (tx && tx.timestamp > 0) ? tx.timestamp : (slot.entryTimeMs || 0);
+        const timeInStr = (tx && tx.timeIn && tx.timeIn !== "--:--")
+          ? tx.timeIn
+          : (slot.entry && slot.entry !== "--:--" ? slot.entry : getCurrentTimeStr());
+
+        const isRes = tx
+          ? isReservationSession(tx.slotId === slot.id ? slot : null, tx)
+          : isReservationSession(slot, null);
+        const customPct = tx && tx.surchargePct !== undefined ? Number(tx.surchargePct) : null;
+
+        const feeObj = calculateRateFee({
+          vehicleType: vehSource,
+          entryTimeMs,
+          isReservation: isRes,
+          customSurchargePct: customPct
+        });
+
+        const matchedDriver = findDriverByUidOrPlate(rfidUid, plate);
+        const isSubscriber = Boolean(matchedDriver && (matchedDriver.passType || "Member") !== "Visitor");
+        const isDriverActive = Boolean(matchedDriver && matchedDriver.active !== false);
+        const bal = matchedDriver ? (Number(matchedDriver.balance) || 0) : 0;
+        const canUseRfid = Boolean(isSubscriber && isDriverActive && bal >= feeObj.total);
+
+        sumRfidEl.textContent = rfidUid ? `${rfidUid} · ${plate}` : plate;
+        sumTimeEl.textContent = `${timeInStr} (${formatElapsed(entryTimeMs)})`;
+        sumRateEl.textContent = isRes
+          ? `${formatVehicleLabel(vehSource)} (+${feeObj.surchargePct}% Res.)`
+          : `${formatVehicleLabel(vehSource)} (Standard)`;
+        sumAmtEl.textContent = `₱${feeObj.total.toFixed(2)}`;
+
+        if (canUseRfid) {
+          driverStatusEl.className = "pe-lookup-status valid";
+          driverStatusEl.textContent = `Subscriber: ${matchedDriver.name} (RFID: ${matchedDriver.uid}) · Wallet Balance: ₱${bal.toFixed(2)}. Eligible for Cash or RFID Wallet deduction.`;
+          payMethodSelect.innerHTML = `
+            <option value="Cash">Cash (Counter Cash-In)</option>
+            <option value="RFID">Deduct from RFID Wallet (New Bal: ₱${(bal - feeObj.total).toFixed(2)})</option>
+          `;
+        } else if (isSubscriber && !isDriverActive) {
+          driverStatusEl.className = "pe-lookup-status error";
+          driverStatusEl.textContent = `Subscriber ${matchedDriver.name} (${matchedDriver.uid}) is SUSPENDED. Collect Cash at the counter.`;
+          payMethodSelect.innerHTML = `<option value="Cash">Cash (Counter Cash-In)</option>`;
+        } else if (isSubscriber) {
+          driverStatusEl.className = "pe-lookup-status error";
+          driverStatusEl.textContent = `Subscriber ${matchedDriver.name} has insufficient wallet balance (₱${bal.toFixed(2)} < ₱${feeObj.total.toFixed(2)}). Collect Cash at the counter.`;
+          payMethodSelect.innerHTML = `<option value="Cash">Cash (Counter Cash-In)</option>`;
+        } else if (matchedDriver) {
+          driverStatusEl.className = "pe-lookup-status idle";
+          driverStatusEl.textContent = `Walk-In Visitor Pass: ${matchedDriver.name} (RFID: ${matchedDriver.uid}). Collect Cash at the counter.`;
+          payMethodSelect.innerHTML = `<option value="Cash">Cash (Counter Cash-In)</option>`;
+        } else {
+          driverStatusEl.className = "pe-lookup-status idle";
+          driverStatusEl.textContent = "Unlinked RFID / Counter Session. Collect Cash at the counter.";
+          payMethodSelect.innerHTML = `<option value="Cash">Cash (Counter Cash-In)</option>`;
+        }
+
+        confirmBtn.textContent = `Settle ₱${feeObj.total.toFixed(2)}`;
+
+        currentCalc = {
+          chosenId,
+          tx,
+          rfidUid,
+          plate,
+          vehSource,
+          entryTimeMs,
+          timeInStr,
+          isRes,
+          feeObj,
+          matchedDriver,
+          bal,
+          canUseRfid
+        };
+      }
+
+      computeSelectedSettlement();
+      ticketSelect.addEventListener("change", computeSelectedSettlement);
+
+      const closeModal = () => {
+        document.removeEventListener("keydown", onEsc);
+        backdrop.classList.remove("open");
+        setTimeout(() => backdrop.remove(), 160);
+      };
+
+      const onEsc = (e) => {
+        if (e.key === "Escape") closeModal();
+      };
+      document.addEventListener("keydown", onEsc);
+
+      backdrop.querySelector("#stCancelBtn").addEventListener("click", closeModal);
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeModal();
       });
 
-      if (paymentMethod === "RFID" && matchedMember && typeof window.dbSet === "function") {
-        const updatedBal = Math.max(0, currentMemberBal - feeNum);
-        const txKey = `DEDUCT-${Date.now()}`;
-        await Promise.all([
-          window.dbUpdate(`driverInfo/${matchedMember.uid}`, {
-            balance: updatedBal,
-            lastChargeAt: Date.now()
-          }),
-          window.dbSet(`topupHistory/${txKey}`, {
-            uid: matchedMember.uid,
-            driverName: matchedMember.name,
-            plate: slot.plate,
-            amount: -feeNum,
-            previousBalance: currentMemberBal,
-            newBalance: updatedBal,
-            method: "RFID Parking Fee",
-            ticketId,
-            timestamp: Date.now()
-          })
-        ]);
+      backdrop.querySelector("#settleTicketForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errEl.style.display = "none";
+        if (!currentCalc) return;
 
-        if (window.pushNotification) {
+        // Live safeguard: verify ticket has not already been paid on another screen
+        if (currentCalc.tx) {
+          const latestTx = transactionsRegistry[currentCalc.tx.id];
+          if (latestTx && latestTx.status === "Paid") {
+            errEl.textContent = `Ticket ${currentCalc.tx.id} was already marked Paid. Close this dialog to refresh.`;
+            errEl.style.display = "block";
+            return;
+          }
+        }
+
+        const shouldReleaseBay = Boolean(releaseBayChk && releaseBayChk.checked);
+        if (shouldReleaseBay) {
+          const liveSlot = getLiveSlotById(slot.id);
+          if (!liveSlot || (liveSlot.status !== "occupied" && liveSlot.status !== "reserved")) {
+            errEl.textContent = `Bay ${slot.id} is already "${liveSlot ? liveSlot.status : "available"}". Uncheck bay release or close to refresh.`;
+            errEl.style.display = "block";
+            return;
+          }
+        }
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Settling...";
+
+        const paymentMethod = (payMethodSelect.value === "RFID" && currentCalc.canUseRfid) ? "RFID" : "Cash";
+        const timeOutStr = getCurrentTimeStr();
+        const finalTicketId = currentCalc.tx
+          ? currentCalc.tx.id
+          : generateSequentialTicketId(currentCalc.rfidUid);
+        const finalFeeStr = currentCalc.feeObj.total.toFixed(2);
+        const resolvedSlotId = (currentCalc.tx && currentCalc.tx.slotId)
+          ? currentCalc.tx.slotId
+          : (shouldReleaseBay ? slot.id : "");
+
+        window.dbUpdate(`transactions/${finalTicketId}`, {
+          id: finalTicketId,
+          slotId: resolvedSlotId,
+          plate: currentCalc.plate,
+          rfid: currentCalc.rfidUid || (currentCalc.matchedDriver ? currentCalc.matchedDriver.uid : ""),
+          rfidUid: currentCalc.rfidUid || (currentCalc.matchedDriver ? currentCalc.matchedDriver.uid : ""),
+          passType: currentCalc.matchedDriver
+            ? ((currentCalc.matchedDriver.passType || "Member") === "Visitor" ? "Visitor" : "Member")
+            : (currentCalc.tx?.passType || ""),
+          vehicle: formatVehicleLabel(currentCalc.vehSource),
+          timeIn: currentCalc.timeInStr,
+          timeOut: timeOutStr,
+          amount: finalFeeStr,
+          isReservation: currentCalc.isRes,
+          surchargePct: currentCalc.feeObj.surchargePct,
+          paymentMethod,
+          status: "Paid",
+          paidAt: Date.now(),
+          timestamp: currentCalc.entryTimeMs || Date.now()
+        });
+
+        if (paymentMethod === "RFID" && currentCalc.matchedDriver && typeof window.dbSet === "function") {
+          const updatedBal = Math.max(0, currentCalc.bal - currentCalc.feeObj.total);
+          const txKey = `DEDUCT-${Date.now()}`;
+          await Promise.all([
+            window.dbUpdate(`driverInfo/${currentCalc.matchedDriver.uid}`, {
+              balance: updatedBal,
+              lastChargeAt: Date.now()
+            }),
+            window.dbSet(`topupHistory/${txKey}`, {
+              uid: currentCalc.matchedDriver.uid,
+              driverName: currentCalc.matchedDriver.name,
+              plate: currentCalc.plate,
+              amount: -currentCalc.feeObj.total,
+              previousBalance: currentCalc.bal,
+              newBalance: updatedBal,
+              method: "RFID Parking Fee",
+              ticketId: finalTicketId,
+              timestamp: Date.now()
+            })
+          ]);
+
+          if (window.pushNotification) {
+            window.pushNotification(
+              "RFID Wallet Charged",
+              `Settled ${finalTicketId} (₱${finalFeeStr}) from ${currentCalc.matchedDriver.name} · Bal: ₱${updatedBal.toFixed(2)}`,
+              "driver&Vehicle.html",
+              "Drivers"
+            );
+          }
+        } else if (window.pushNotification) {
           window.pushNotification(
-            "RFID Wallet Charged",
-            `Deducted ₱${finalFee} from ${matchedMember.name} · New Bal: ₱${updatedBal.toFixed(2)}`,
-            "driver&Vehicle.html",
-            "Drivers"
+            "Cash Ticket Settled",
+            `Collected ₱${finalFeeStr} Cash for ${finalTicketId} (${currentCalc.plate}).`,
+            "bill&Pricing.html",
+            "Billing"
           );
         }
-      } else if (window.pushNotification) {
-        window.pushNotification(
-          "Bay Checked Out",
-          `Settled ₱${finalFee} (${paymentMethod}) for Bay ${slot.id} (${ticketId}).`,
-          "bill&Pricing.html",
-          "Billing"
-        );
-      }
 
-      restoreAvailable(true);
+        if (shouldReleaseBay) {
+          restoreAvailable(true);
+        }
+
+        closeModal();
+      });
     }
 
-    // 6. Restore bay to Available & Auto sensor control
+    // 6. Restore bay to Available & Auto sensor control (1-click, no confirm prompt)
     function restoreAvailable(skipConfirm = false) {
       const slot = floorsData[currentFloor][selectedIndex];
       window.dbUpdate(`slots/${slot.id}`, {
@@ -2023,6 +2426,7 @@
         forced: false,
         mode: "auto",
         light: "green",
+        isReservation: false,
         plate: "",
         rfidUid: "",
         passType: "",
@@ -2043,13 +2447,14 @@
         driversRegistry = driversObj || {};
       });
 
-      // Sync transactions cache for authenticated sequential Ticket ID generation
+      // Sync transactions cache for ticket picker, sequential IDs, and live fee calculation
       window.dbListen("transactions", (txObj) => {
         transactionsRegistry = txObj || {};
+        updateTelemetry();
       });
     }
 
-    // Sync standard pricing rates from /rates
+    // Sync standard pricing rates & adjustable reservation surcharge from /rates
     window.dbListen("rates", (ratesObj) => {
       if (!ratesObj) return;
       ["2w", "4w"].forEach(key => {
@@ -2061,6 +2466,17 @@
           };
         }
       });
+
+      if (ratesObj.reservationSurcharge !== undefined) {
+        const rawPct = typeof ratesObj.reservationSurcharge === "object"
+          ? ratesObj.reservationSurcharge.percent
+          : ratesObj.reservationSurcharge;
+        const parsed = parseFloat(rawPct);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 200) {
+          reservationSurchargePct = parsed;
+        }
+      }
+
       updateTelemetry();
     });
 
@@ -2091,6 +2507,7 @@
           slotNum: s.slotNum || (idx + 1),
           status,
           forced: Boolean(s.forced),
+          isReservation: Boolean(s.isReservation || status === "reserved"),
           plate: s.plate || "",
           vehicleType: s.vehicleType || "4w",
           ticketId: s.ticketId || "",

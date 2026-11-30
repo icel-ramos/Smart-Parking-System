@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Parking Control Dashboard</title>
+  <title>Park Easy - Infrastructure &amp; Hardware</title>
   <link rel="stylesheet" href="global.css">
   <link rel="stylesheet" href="infra&Hardware.css">
 </head>
@@ -34,11 +34,33 @@
   </header>
 
   <main class="dashboard">
+    <!-- Page Intro & Live Hardware Summary -->
+    <div class="infra-page-head">
+      <div>
+        <h2>Hardware &amp; Barrier Control</h2>
+        <p>Manage entry/exit gate actuators, slot indicator LEDs, and ESP32-MAIN peripheral telemetry.</p>
+      </div>
+      <div class="infra-summary-pill" id="espMasterSummary">
+        <span class="summary-dot offline" id="espSummaryDot"></span>
+        <span id="espSummaryText">ESP32-MAIN: Checking...</span>
+      </div>
+    </div>
+
+    <!-- Role Lock Banner (Shown only for Shift Attendant role) -->
+    <div class="infra-alert-banner role-lock" id="roleLockBanner" hidden>
+      <span class="banner-icon" data-icon="lock"></span>
+      <div>
+        <strong>View-Only Mode (Shift Attendant):</strong> Gate overrides, slot LED controls, and hardware status changes are restricted to Super Admin accounts.
+      </div>
+    </div>
+
     <!-- GATE CONTROL SECTION -->
     <section>
       <div class="section-header">
-        <h2 class="section-title">Gate Control</h2>
-        <span class="section-subtitle">2 connected gates</span>
+        <div>
+          <h2 class="section-title">Gate Control</h2>
+          <span class="section-subtitle">2 connected barrier servos synced with /gates and BR-01 / BR-02 status</span>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -47,19 +69,24 @@
           <div class="card-header">
             <div class="card-title-group">
               <span class="icon-box" data-icon="barrier"></span>
-              <span>Entry Gate</span>
+              <span>Entry Gate <span class="slot-key-mono">(BR-01)</span></span>
             </div>
-            <span class="badge closed" id="entry-status">Closed</span>
+            <div class="card-badges">
+              <span class="badge maintenance" id="entry-hw-badge" hidden>BR-01 Maint</span>
+              <span class="badge closed" id="entry-status">Closed</span>
+            </div>
+          </div>
+
+          <div class="gate-inline-alert" id="entry-alert" hidden></div>
+
+          <div class="btn-row">
+            <button type="button" class="pill-btn active-blue" id="entry-auto" onclick="setGateMode('entry', 'auto')">Automatic</button>
+            <button type="button" class="pill-btn" id="entry-manual" onclick="setGateMode('entry', 'manual')">Manual</button>
           </div>
 
           <div class="btn-row">
-            <button class="pill-btn active-blue" id="entry-auto" onclick="setGateMode('entry', 'auto')">Automatic</button>
-            <button class="pill-btn" id="entry-manual" onclick="setGateMode('entry', 'manual')">Manual</button>
-          </div>
-
-          <div class="btn-row">
-            <button class="pill-btn" id="entry-open" disabled onclick="setGateState('entry', 'Open')">Open Gate</button>
-            <button class="pill-btn" id="entry-close" disabled onclick="setGateState('entry', 'Closed')">Close Gate</button>
+            <button type="button" class="pill-btn" id="entry-open" disabled onclick="setGateState('entry', 'Open')">Open Gate</button>
+            <button type="button" class="pill-btn" id="entry-close" disabled onclick="setGateState('entry', 'Closed')">Close Gate</button>
           </div>
 
           <div class="card-footer-note" id="entry-note">System controlled via auto-loop sensor</div>
@@ -70,19 +97,24 @@
           <div class="card-header">
             <div class="card-title-group">
               <span class="icon-box" data-icon="exit"></span>
-              <span>Exit Gate</span>
+              <span>Exit Gate <span class="slot-key-mono">(BR-02)</span></span>
             </div>
-            <span class="badge closed" id="exit-status">Closed</span>
+            <div class="card-badges">
+              <span class="badge maintenance" id="exit-hw-badge" hidden>BR-02 Maint</span>
+              <span class="badge closed" id="exit-status">Closed</span>
+            </div>
+          </div>
+
+          <div class="gate-inline-alert" id="exit-alert" hidden></div>
+
+          <div class="btn-row">
+            <button type="button" class="pill-btn active-blue" id="exit-auto" onclick="setGateMode('exit', 'auto')">Automatic</button>
+            <button type="button" class="pill-btn" id="exit-manual" onclick="setGateMode('exit', 'manual')">Manual</button>
           </div>
 
           <div class="btn-row">
-            <button class="pill-btn active-blue" id="exit-auto" onclick="setGateMode('exit', 'auto')">Automatic</button>
-            <button class="pill-btn" id="exit-manual" onclick="setGateMode('exit', 'manual')">Manual</button>
-          </div>
-
-          <div class="btn-row">
-            <button class="pill-btn" id="exit-open" disabled onclick="setGateState('exit', 'Open')">Open Gate</button>
-            <button class="pill-btn" id="exit-close" disabled onclick="setGateState('exit', 'Closed')">Close Gate</button>
+            <button type="button" class="pill-btn" id="exit-open" disabled onclick="setGateState('exit', 'Open')">Open Gate</button>
+            <button type="button" class="pill-btn" id="exit-close" disabled onclick="setGateState('exit', 'Closed')">Close Gate</button>
           </div>
 
           <div class="card-footer-note" id="exit-note">System controlled via auto-loop sensor</div>
@@ -93,8 +125,10 @@
     <!-- PARKING SLOT LED INDICATORS SECTION -->
     <section>
       <div class="section-header">
-        <h2 class="section-title">Parking Slot LED Indicators</h2>
-        <span class="section-subtitle">Help drivers navigate to available spots</span>
+        <div>
+          <h2 class="section-title">Parking Slot LED Indicators</h2>
+          <span class="section-subtitle">Override physical bay guidance LEDs via MCP23017 expander (Reserved &amp; Maintenance bays are protected)</span>
+        </div>
       </div>
 
       <div class="grid-2" id="slots-container">
@@ -102,23 +136,33 @@
       </div>
     </section>
 
-    <!-- CONNECTED HARDWARE DEVICES SECTION -->
+    <!-- CONNECTED HARDWARE DEVICES BENTO GRID -->
     <section>
       <div class="hardware-controls">
         <div>
           <h2 class="section-title">Connected Hardware Devices</h2>
+          <span class="section-subtitle" id="deviceCountNote">0 / 17 devices online &middot; Tap any tile for details</span>
         </div>
 
         <div class="filter-bar">
           <div class="select-wrapper">
-            <label for="typeFilter">Type:</label>
-            <select id="typeFilter" onchange="filterDevices()">
+            <label for="statusFilter">Status:</label>
+            <select id="statusFilter" onchange="filterDevices(true)">
               <option value="All">All</option>
+              <option value="Online">Online</option>
+              <option value="Offline">Offline</option>
+              <option value="Maintenance">Maintenance</option>
+            </select>
+          </div>
+          <div class="select-wrapper">
+            <label for="typeFilter">Type:</label>
+            <select id="typeFilter" onchange="filterDevices(true)">
+              <option value="All">All Types</option>
+              <option value="Controller">Controller</option>
               <option value="Barrier">Barrier</option>
-              <option value="Controller">Main ESP32 Controller</option>
-              <option value="Display">I2C Status Display</option>
-              <option value="LED">LED Indicator</option>
-              <option value="RFID Reader">RFID Scanner</option>
+              <option value="RFID Reader">RFID Reader</option>
+              <option value="Display">Display</option>
+              <option value="LED Indicator">LED Indicator</option>
               <option value="Sensor">Sensor</option>
             </select>
           </div>
@@ -126,28 +170,69 @@
             type="text"
             id="searchInput"
             class="search-input"
-            placeholder="Search serial or location..."
-            oninput="filterDevices()"
+            placeholder="Search ID, name, or layer..."
+            oninput="filterDevices(true)"
           />
         </div>
       </div>
 
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Device ID</th>
-              <th>Name &amp; Layer</th>
-              <th>Health</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="deviceTableBody"></tbody>
-        </table>
+      <!-- Compact Legend -->
+      <div class="hw-legend">
+        <span class="hw-legend-item"><span class="hw-dot online"></span> Online</span>
+        <span class="hw-legend-item"><span class="hw-dot maintenance"></span> Maintenance</span>
+        <span class="hw-legend-item"><span class="hw-dot offline"></span> Offline</span>
       </div>
+
+      <!-- Responsive Square + 2x2 ESP32 + 2x1 Featured Bento Grid -->
+      <div class="hw-bento-grid" id="deviceGrid"></div>
     </section>
   </main>
+
+  <!-- Compact Hardware Device Detail Modal -->
+  <div class="pe-modal-backdrop" id="deviceDetailModal" role="dialog" aria-modal="true" aria-labelledby="hwModalTitle">
+    <div class="pe-modal-card hw-detail-modal" onclick="event.stopPropagation()">
+      <div class="hw-modal-head">
+        <div class="hw-modal-title-group">
+          <span class="hw-modal-icon" id="hwModalIcon"></span>
+          <div>
+            <div class="hw-modal-id-row">
+              <span class="hw-modal-id" id="hwModalId">--</span>
+              <span class="badge offline" id="hwModalStatus">Offline</span>
+            </div>
+            <h3 class="hw-modal-name" id="hwModalTitle">Device Details</h3>
+          </div>
+        </div>
+        <button type="button" class="pe-modal-close" onclick="closeDeviceModal()" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="hw-modal-meta-grid">
+        <div class="hw-meta-cell">
+          <span>System Layer</span>
+          <strong id="hwModalLayer">--</strong>
+        </div>
+        <div class="hw-meta-cell">
+          <span>Hardware Type</span>
+          <strong id="hwModalType">--</strong>
+        </div>
+        <div class="hw-meta-cell">
+          <span>Interface / Pin</span>
+          <strong class="mono-num" id="hwModalPin">--</strong>
+        </div>
+        <div class="hw-meta-cell">
+          <span>Telemetry Link</span>
+          <strong id="hwModalLink">--</strong>
+        </div>
+      </div>
+
+      <div class="hw-modal-actions-wrap" id="hwModalActionsWrap">
+        <!-- Populated dynamically per device -->
+      </div>
+
+      <div class="pe-modal-actions" style="margin-top: 16px;">
+        <button type="button" class="pe-modal-btn cancel" onclick="closeDeviceModal()">Close</button>
+      </div>
+    </div>
+  </div>
 
   <footer class="site-footer">
     <span>&copy; 2026 Park Easy Smart Parking System. All rights reserved.</span>
@@ -159,264 +244,436 @@
 
   <script src="global.js"></script>
   <script>
-    // 1. Live Gate Control Logic (Synced with /gates in Firebase)
-    function applyGateUI(gate, mode, state) {
+    // =========================================================
+    // Shared State & Safeguard Helpers
+    // =========================================================
+    const GATE_DEVICE_MAP = { entry: "BR-01", exit: "BR-02" };
+
+    const gatesState = {
+      entry: { mode: "auto", state: "Closed" },
+      exit:  { mode: "auto", state: "Closed" }
+    };
+
+    let slots = [
+      { key: "1A-01", id: 1, status: "Available", mode: "auto", light: "green" },
+      { key: "1A-02", id: 2, status: "Available", mode: "auto", light: "green" },
+      { key: "1A-03", id: 3, status: "Available", mode: "auto", light: "green" },
+      { key: "1A-04", id: 4, status: "Available", mode: "auto", light: "green" }
+    ];
+
+    let devices = [];
+    let rawFirebaseDevices = {};
+    let isEsp32Online = false;
+    let activeModalDeviceId = null;
+
+    // Render signatures prevent unnecessary innerHTML rebuilds on 3-second heartbeat ticks
+    let lastSlotsSig = "";
+    let lastGridSig = "";
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
+    }
+
+    // Fail-open to Super Admin if role is unset so existing admin accounts never lock out
+    function isShiftAttendant() {
+      const role = String(sessionStorage.getItem("parkEasyRole") || "Super Admin").trim().toLowerCase();
+      return role === "shift attendant";
+    }
+
+    function getDeviceResolvedStatus(deviceId) {
+      const dev = devices.find(d => d.id === deviceId);
+      if (dev) return dev.status;
+      const fb = rawFirebaseDevices[deviceId] || {};
+      if (deviceId === "ESP32-MAIN") return isEsp32Online ? "Online" : "Offline";
+      if (fb.status === "Maintenance") return "Maintenance";
+      if (fb.status === "Offline" || !isEsp32Online) return "Offline";
+      return "Online";
+    }
+
+    function syncRoleBanner() {
+      const banner = document.getElementById("roleLockBanner");
+      if (banner) {
+        banner.hidden = !isShiftAttendant();
+      }
+    }
+
+    // =========================================================
+    // 1. Live Gate Control Logic (Synced with /gates + BR-01/BR-02 + ESP32 + Role Lock)
+    // =========================================================
+    function canOperateGate(gate) {
+      if (isShiftAttendant()) return { ok: false, reason: "role" };
+      const brId = GATE_DEVICE_MAP[gate];
+      const brStatus = getDeviceResolvedStatus(brId);
+      if (brStatus === "Maintenance") return { ok: false, reason: "maintenance", brId };
+      if (!isEsp32Online) return { ok: false, reason: "esp-offline", brId };
+      if (brStatus === "Offline") return { ok: false, reason: "br-offline", brId };
+      return { ok: true, brId };
+    }
+
+    function applyGateUI(gate) {
+      const current = gatesState[gate] || { mode: "auto", state: "Closed" };
+      const mode = current.mode || "auto";
+      const state = current.state || "Closed";
+
       const autoBtn = document.getElementById(`${gate}-auto`);
       const manualBtn = document.getElementById(`${gate}-manual`);
       const openBtn = document.getElementById(`${gate}-open`);
       const closeBtn = document.getElementById(`${gate}-close`);
       const note = document.getElementById(`${gate}-note`);
       const statusBadge = document.getElementById(`${gate}-status`);
+      const hwBadge = document.getElementById(`${gate}-hw-badge`);
+      const alertBox = document.getElementById(`${gate}-alert`);
+      const card = document.getElementById(`${gate}-gate-card`);
+
+      if (!autoBtn || !manualBtn || !openBtn || !closeBtn) return;
+
+      const access = canOperateGate(gate);
+      const locked = !access.ok;
+      const brId = GATE_DEVICE_MAP[gate];
+      const brStatus = getDeviceResolvedStatus(brId);
 
       statusBadge.textContent = state;
-      statusBadge.className = state === 'Open' ? 'badge open' : 'badge closed';
+      statusBadge.className = state === "Open" ? "badge open" : "badge closed";
 
-      if (mode === 'auto') {
-        autoBtn.classList.add('active-blue');
-        manualBtn.classList.remove('active-blue');
-        openBtn.disabled = true;
-        closeBtn.disabled = true;
-        openBtn.classList.remove('active-green');
-        closeBtn.classList.remove('active-red');
-        note.textContent = 'System controlled via auto-loop sensor';
-      } else {
-        manualBtn.classList.add('active-blue');
-        autoBtn.classList.remove('active-blue');
-        openBtn.disabled = false;
-        closeBtn.disabled = false;
-        note.textContent = 'Manual control mode activated';
-
-        if (state === 'Open') {
-          openBtn.classList.add('active-green');
-          closeBtn.classList.remove('active-red');
+      // Sync BR-01 / BR-02 Maintenance or manual Offline badge on the Gate card
+      if (hwBadge) {
+        if (brStatus === "Maintenance") {
+          hwBadge.textContent = `${brId} Maintenance`;
+          hwBadge.className = "badge maintenance";
+          hwBadge.hidden = false;
+        } else if (isEsp32Online && brStatus === "Offline") {
+          hwBadge.textContent = `${brId} Offline`;
+          hwBadge.className = "badge offline";
+          hwBadge.hidden = false;
         } else {
-          closeBtn.classList.add('active-red');
-          openBtn.classList.remove('active-green');
+          hwBadge.hidden = true;
         }
+      }
+
+      // Highlight card border if in maintenance or manual RFID-bypass
+      const isBypassWarning = mode === "manual" && state === "Open";
+      if (card) {
+        card.classList.toggle("gate-card-warn", isBypassWarning || brStatus === "Maintenance");
+      }
+
+      // Mode & state active classes stay visible even when locked so operator sees live state
+      autoBtn.classList.toggle("active-blue", mode === "auto");
+      manualBtn.classList.toggle("active-blue", mode !== "auto");
+
+      if (mode === "auto") {
+        openBtn.classList.remove("active-green");
+        closeBtn.classList.remove("active-red");
+      } else {
+        openBtn.classList.toggle("active-green", state === "Open");
+        closeBtn.classList.toggle("active-red", state !== "Open");
+      }
+
+      // Apply lock states
+      autoBtn.disabled = locked;
+      manualBtn.disabled = locked;
+      openBtn.disabled = locked || mode === "auto";
+      closeBtn.disabled = locked || mode === "auto";
+
+      // Contextual inline alert box (Priority: BR Maintenance -> ESP32 Offline -> BR Offline -> RFID Bypass)
+      if (alertBox) {
+        if (access.reason === "maintenance") {
+          alertBox.className = "gate-inline-alert warn";
+          alertBox.innerHTML = `
+            <div class="gate-alert-text">
+              <strong>${brId} Under Maintenance:</strong> Gate controls are locked while this barrier is flagged for servicing.
+            </div>
+            <button type="button" class="gate-alert-btn" onclick="openDeviceModal('${brId}')">Manage ${brId}</button>
+          `;
+          alertBox.hidden = false;
+        } else if (access.reason === "esp-offline") {
+          alertBox.className = "gate-inline-alert danger";
+          alertBox.innerHTML = `
+            <div class="gate-alert-text">
+              <strong>ESP32-MAIN Offline:</strong> Gate controls are locked to prevent queued barrier commands.
+            </div>
+          `;
+          alertBox.hidden = false;
+        } else if (access.reason === "br-offline") {
+          alertBox.className = "gate-inline-alert danger";
+          alertBox.innerHTML = `
+            <div class="gate-alert-text">
+              <strong>${brId} Set Offline:</strong> Restore ${brId} to Online in Hardware Devices to control this gate.
+            </div>
+            <button type="button" class="gate-alert-btn" onclick="openDeviceModal('${brId}')">Manage ${brId}</button>
+          `;
+          alertBox.hidden = false;
+        } else if (isBypassWarning) {
+          const bypassMsg = gate === "entry"
+            ? "Vehicles entering while held open bypass RFID Time-In and will not generate an entry ticket automatically."
+            : "Vehicles exiting while held open bypass RFID Time-Out and automatic fee/wallet settlement.";
+          alertBox.className = "gate-inline-alert warn";
+          alertBox.innerHTML = `
+            <div class="gate-alert-text">
+              <strong>RFID Bypass Warning:</strong> ${bypassMsg}
+            </div>
+          `;
+          alertBox.hidden = false;
+        } else {
+          alertBox.hidden = true;
+          alertBox.innerHTML = "";
+        }
+      }
+
+      // Footer note
+      if (access.reason === "role") {
+        note.textContent = "Locked: Super Admin role required to operate gate barriers";
+      } else if (access.reason === "maintenance") {
+        note.textContent = `Locked by ${brId} Maintenance status`;
+      } else if (access.reason === "esp-offline") {
+        note.textContent = "Waiting for ESP32-MAIN heartbeat before unlocking controls";
+      } else if (mode === "auto") {
+        note.textContent = "System controlled via auto-loop sensor and RFID scanner";
+      } else {
+        note.textContent = "Manual control active. Verify lane is clear before closing barrier.";
       }
     }
 
     function setGateMode(gate, mode) {
-      window.dbUpdate(`gates/${gate}`, { mode });
-    }
+      if (!canOperateGate(gate).ok) return;
+      if (gatesState[gate] && gatesState[gate].mode === mode) return;
 
-    function setGateState(gate, state) {
-      window.dbUpdate(`gates/${gate}`, { state });
+      window.dbUpdate(`gates/${gate}`, { mode });
       if (window.pushNotification) {
-        const gateTitle = gate === 'entry' ? 'Entry Gate' : 'Exit Gate';
-        window.pushNotification(`${gateTitle} ${state}`, `${gateTitle} was manually set to ${state}.`);
+        const gateTitle = gate === "entry" ? "Entry Gate" : "Exit Gate";
+        window.pushNotification(
+          `${gateTitle} Mode Updated`,
+          `${gateTitle} switched to ${mode === "auto" ? "Automatic" : "Manual"} mode.`,
+          "infra&Hardware.html",
+          "Hardware"
+        );
       }
     }
 
-    window.dbListen('gates', (gatesData) => {
+    function setGateState(gate, state) {
+      if (!canOperateGate(gate).ok) return;
+      if (!gatesState[gate] || gatesState[gate].mode !== "manual") return;
+      if (gatesState[gate].state === state) return;
+
+      window.dbUpdate(`gates/${gate}`, { state });
+      if (window.pushNotification) {
+        const gateTitle = gate === "entry" ? "Entry Gate" : "Exit Gate";
+        const extra = state === "Open" ? " (RFID bypass active)" : "";
+        window.pushNotification(
+          `${gateTitle} ${state}`,
+          `${gateTitle} was manually set to ${state}${extra}.`,
+          "infra&Hardware.html",
+          "Hardware"
+        );
+      }
+    }
+
+    window.dbListen("gates", (gatesData) => {
       if (!gatesData) return;
-      if (gatesData.entry) applyGateUI('entry', gatesData.entry.mode || 'auto', gatesData.entry.state || 'Closed');
-      if (gatesData.exit) applyGateUI('exit', gatesData.exit.mode || 'auto', gatesData.exit.state || 'Closed');
+      if (gatesData.entry) {
+        gatesState.entry = {
+          mode: gatesData.entry.mode || "auto",
+          state: gatesData.entry.state || "Closed"
+        };
+      }
+      if (gatesData.exit) {
+        gatesState.exit = {
+          mode: gatesData.exit.mode || "auto",
+          state: gatesData.exit.state || "Closed"
+        };
+      }
+      applyGateUI("entry");
+      applyGateUI("exit");
     });
 
-    // 2. Live 4 Parking Slots LED Logic (Synced with /slots in Firebase)
-    let slots = [
-      { key: '1A-01', id: 1, status: 'Available', mode: 'auto', light: 'green' },
-      { key: '1A-02', id: 2, status: 'Available', mode: 'auto', light: 'green' },
-      { key: '1A-03', id: 3, status: 'Available', mode: 'auto', light: 'green' },
-      { key: '1A-04', id: 4, status: 'Available', mode: 'auto', light: 'green' }
-    ];
+    // =========================================================
+    // 2. Live 4 Parking Slots LED Logic (With ESP32 Offline, Role Lock & Reserved/Maint Protection)
+    // =========================================================
+    function canOperateSlots() {
+      if (isShiftAttendant()) return { ok: false, reason: "role" };
+      if (!isEsp32Online) return { ok: false, reason: "esp-offline" };
+      return { ok: true };
+    }
 
-    function renderSlots() {
-      const container = document.getElementById('slots-container');
+    function renderSlots(force = false) {
+      const access = canOperateSlots();
+      const locked = !access.ok;
+      const sig = JSON.stringify({ slots, locked, reason: access.reason || "" });
+      if (!force && sig === lastSlotsSig) return;
+      lastSlotsSig = sig;
+
+      const container = document.getElementById("slots-container");
+      if (!container) return;
+
       container.innerHTML = slots.map((slot, index) => {
-        const isAuto = slot.mode === 'auto';
-        const dotColor = slot.status === 'Available' ? 'green' : 'red';
-        const greenClass = !isAuto && slot.light === 'green' ? 'active-green' : '';
-        const redClass = !isAuto && slot.light === 'red' ? 'active-red' : '';
+        const isAuto = slot.mode === "auto";
+        const isProtected = slot.status === "Reserved" || slot.status === "Maintenance";
+        const dotColor = slot.status === "Available" ? "green" : (slot.status === "Reserved" ? "amber" : (slot.status === "Maintenance" ? "slate" : "red"));
+        const greenClass = !isAuto && slot.light === "green" ? "active-green" : "";
+        const redClass = !isAuto && slot.light === "red" ? "active-red" : "";
+        const statusChipClass = slot.status.toLowerCase();
+
+        let footerText = isAuto
+          ? "Auto IR sensor controls bay LED"
+          : "Manual LED override active";
+        let footerClass = "card-footer-note";
+
+        if (access.reason === "role") {
+          footerText = "Locked: Super Admin role required";
+        } else if (access.reason === "esp-offline") {
+          footerText = "ESP32-MAIN offline: LED controls locked";
+        } else if (isProtected) {
+          footerText = `Protected (${slot.status} on Parking Map): Auto or Green Light requires confirmation`;
+          footerClass = "card-footer-note protected-note";
+        }
 
         return `
-          <div class="card">
+          <div class="card${isProtected ? ' slot-protected-card' : ''}">
             <div class="card-header">
               <div class="card-title-group">
                 <span class="dot ${dotColor}"></span>
-                <span>Slot ${slot.id} (${slot.key})</span>
+                <span>Slot ${slot.id} <span class="slot-key-mono">(${slot.key})</span></span>
               </div>
-              <span class="status-text">${slot.status}</span>
+              <span class="slot-status-pill ${statusChipClass}">${slot.status}</span>
             </div>
 
             <div class="btn-row">
-              <button class="pill-btn ${isAuto ? 'active-blue' : ''}" onclick="setSlotMode(${index}, 'auto')">Auto</button>
-              <button class="pill-btn ${!isAuto ? 'active-blue' : ''}" onclick="setSlotMode(${index}, 'manual')">Manual</button>
+              <button type="button" class="pill-btn ${isAuto ? 'active-blue' : ''}" ${locked ? 'disabled' : ''} onclick="setSlotMode(${index}, 'auto')">Auto</button>
+              <button type="button" class="pill-btn ${!isAuto ? 'active-blue' : ''}" ${locked ? 'disabled' : ''} onclick="setSlotMode(${index}, 'manual')">Manual</button>
             </div>
 
             <div class="btn-row">
-              <button class="pill-btn ${greenClass}" ${isAuto ? 'disabled' : ''} onclick="setSlotLight(${index}, 'green')">Green Light</button>
-              <button class="pill-btn ${redClass}" ${isAuto ? 'disabled' : ''} onclick="setSlotLight(${index}, 'red')">Red Light</button>
+              <button type="button" class="pill-btn ${greenClass}" ${(locked || isAuto) ? 'disabled' : ''} onclick="setSlotLight(${index}, 'green')">Green Light</button>
+              <button type="button" class="pill-btn ${redClass}" ${(locked || isAuto) ? 'disabled' : ''} onclick="setSlotLight(${index}, 'red')">Red Light</button>
             </div>
+
+            <div class="${footerClass}">${footerText}</div>
           </div>
         `;
-      }).join('');
+      }).join("");
     }
 
-    function setSlotMode(index, mode) {
+    async function setSlotMode(index, mode) {
+      if (!canOperateSlots().ok) return;
       const slot = slots[index];
+      if (!slot || slot.mode === mode) return;
+
+      // Protect Reserved & Maintenance bays from accidental Auto reset
+      if (mode === "auto" && (slot.status === "Reserved" || slot.status === "Maintenance")) {
+        if (typeof window.peConfirm === "function") {
+          const ok = await window.peConfirm(
+            `Override ${slot.status} Bay (${slot.key})?`,
+            `Bay ${slot.key} is currently marked as ${slot.status} on Parking Map. Switching it to Auto clears the manual lock and lets the ESP32 IR sensor reset this bay to Available.\n\nAre you sure you want to release this lock?`,
+            { confirmText: "Switch to Auto", danger: true }
+          );
+          if (!ok) return;
+        }
+      }
+
       const updates = { mode };
-      if (mode === 'auto') {
+      if (mode === "auto") {
         updates.forced = false;
       }
       window.dbUpdate(`slots/${slot.key}`, updates);
     }
 
+    async function setSlotLight(index, color) {
+      if (!canOperateSlots().ok) return;
+      const slot = slots[index];
+      if (!slot || slot.mode !== "manual") return;
+      if (color !== "red" && color !== "green") return;
+      if (slot.light === color) return;
 
-function setSlotLight(index, color) {
-  const slot = slots[index];
+      // Protect Reserved & Maintenance bays from showing misleading Green LED
+      if (color === "green" && (slot.status === "Reserved" || slot.status === "Maintenance")) {
+        if (typeof window.peConfirm === "function") {
+          const ok = await window.peConfirm(
+            `Set Green Light on ${slot.status} Bay?`,
+            `Bay ${slot.key} is currently ${slot.status}. Turning the guidance LED green may mislead approaching drivers into entering a locked bay.\n\nSet LED to green anyway?`,
+            { confirmText: "Set Green Light", danger: true }
+          );
+          if (!ok) return;
+        }
+      }
 
-  if (!slot || slot.mode !== 'manual') return;
-  if (color !== 'red' && color !== 'green') return;
+      window.dbUpdate(`slots/${slot.key}`, {
+        light: color
+      });
+    }
 
-  window.dbUpdate(`slots/${slot.key}`, {
-    light: color
-  });
-}
-
-
-    window.dbListen('slots', (slotsData) => {
+    window.dbListen("slots", (slotsData) => {
       if (!slotsData) return;
-      const orderedKeys = ['1A-01', '1A-02', '1A-03', '1A-04'];
+      const orderedKeys = ["1A-01", "1A-02", "1A-03", "1A-04"];
       slots = orderedKeys.map((key, idx) => {
         const s = slotsData[key] || {};
-        const rawStatus = (s.status || 'available').toLowerCase();
-        let displayStatus = 'Available';
-        if (rawStatus === 'occupied') displayStatus = 'Occupied';
-        else if (rawStatus === 'reserved') displayStatus = 'Reserved';
-        else if (rawStatus === 'maintenance') displayStatus = 'Maintenance';
+        const rawStatus = (s.status || "available").toLowerCase();
+        let displayStatus = "Available";
+        if (rawStatus === "occupied") displayStatus = "Occupied";
+        else if (rawStatus === "reserved") displayStatus = "Reserved";
+        else if (rawStatus === "maintenance") displayStatus = "Maintenance";
 
         return {
           key,
           id: s.slotNum || (idx + 1),
           status: displayStatus,
-          mode: s.mode || 'auto',
-          light: s.light || (rawStatus === 'available' ? 'green' : 'red')
+          mode: s.mode || "auto",
+          light: s.light || (rawStatus === "available" ? "green" : "red")
         };
       });
       renderSlots();
     });
 
-    //old code which makes the component stuck on online even if esp32 is offline
-/*
-    // 3. Connected Hardware Devices Table (Synced with /devices in Firebase)
-    let devices = [];
+    // =========================================================
+    // 3. Connected Hardware Bento Tiles & Detail Modal (/devices)
+    // =========================================================
+    const HW_TYPE_ICONS = {
+      "Controller": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>',
+      "Barrier": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-8a2 2 0 0 1 2-2h14"/><path d="M4 16h16"/><circle cx="6" cy="13" r="1"/></svg>',
+      "RFID Reader": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 12h2"/><path d="M11 9a4 4 0 0 1 0 6"/><path d="M14.5 7.5a7 7 0 0 1 0 9"/></svg>',
+      "Display": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+      "LED Indicator": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>',
+      "Sensor": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>'
+    };
 
-    function filterDevices() {
-      const typeFilter = document.getElementById('typeFilter').value;
-      const searchQuery = document.getElementById('searchInput').value.toLowerCase();
-      const tbody = document.getElementById('deviceTableBody');
-
-      const filtered = devices.filter(d => {
-        const matchesType = typeFilter === 'All' || d.type === typeFilter;
-        const matchesSearch =
-          d.id.toLowerCase().includes(searchQuery) ||
-          d.name.toLowerCase().includes(searchQuery) ||
-          d.layer.toLowerCase().includes(searchQuery);
-        return matchesType && matchesSearch;
-      });
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="5" style="text-align: center; color: #64748b; padding: 28px;">
-              No hardware devices matching your filter.
-            </td>
-          </tr>
-        `;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(d => {
-        let colorClass = 'green';
-        if (d.health === 0) colorClass = 'red';
-        else if (d.health < 80) colorClass = 'yellow';
-        const badgeClass = (d.status || 'Online').toLowerCase();
-        return `
-          <tr>
-            <td class="device-id">${d.id}</td>
-            <td>
-              <span class="device-name">${d.name}</span>
-              <span class="device-sub">${d.layer}</span>
-            </td>
-            <td>
-              <div class="health-cell">
-                <div class="progress-track">
-                  <div class="progress-fill bg-${colorClass}" style="width: ${d.health}%"></div>
-                </div>
-                <span class="text-${colorClass}">${d.health}%</span>
-              </div>
-            </td>
-            <td><span class="badge ${badgeClass}">${d.status}</span></td>
-            <td><button class="action-btn" onclick="configureDevice('${d.id}')">Configure</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    async function configureDevice(deviceId) {
-      const dev = devices.find(d => d.id === deviceId);
-      if (!dev) return;
-
-      const nextStatus = dev.status === 'Online' ? 'Offline' : 'Online';
-      const nextHealth = nextStatus === 'Online' ? 100 : 0;
-
-      const ok = await window.peConfirm(
-        `Toggle Device Status`,
-        `Switch ${dev.name} (${dev.id}) to ${nextStatus}?`,
-        { confirmText: `Set ${nextStatus}`, danger: nextStatus === 'Offline' }
-      );
-      if (!ok) return;
-
-      window.dbUpdate(`devices/${deviceId}`, {
-        status: nextStatus,
-        health: nextHealth
-      });
-    }
-*/
-    window.dbListen('devices', (devicesObj) => {
-      if (!devicesObj) {
-        devices = [];
-      } else {
-        devices = Object.values(devicesObj);
-      }
-      filterDevices();
-    });
-
-    renderSlots();
-    filterDevices();
-  </script>
-  
-  <!--Old code to make component offline-->
-  <!--
-  <script>
     const DEVICE_META = {
-  "ESP32-MAIN": { name: "Main Controller", layer: "Core Layer", type: "Controller" },
-  "BR-01":      { name: "Entrance Gate", layer: "Access Layer", type: "Barrier" },
-  "BR-02":      { name: "Exit Gate", layer: "Access Layer", type: "Barrier" },
-  "RFID-01":    { name: "Entry RFID Scanner", layer: "Access Layer", type: "RFID Reader" },
-  "RFID-02":    { name: "Exit RFID Scanner", layer: "Access Layer", type: "RFID Reader" },
-  "LCD-01":     { name: "Entry I2C Status Display", layer: "Display Layer", type: "Display" },
-  "LCD-02":     { name: "Exit I2C Status Display", layer: "Display Layer", type: "Display" },
-  "LED-01":     { name: "Parking Slot 1 Indicator", layer: "Display Layer", type: "LED Indicator" },
-  "LED-02":     { name: "Parking Slot 2 Indicator", layer: "Display Layer", type: "LED Indicator" },
-  "LED-03":     { name: "Parking Slot 3 Indicator", layer: "Display Layer", type: "LED Indicator" },
-  "LED-04":     { name: "Parking Slot 4 Indicator", layer: "Display Layer", type: "LED Indicator" },
-  "SNS-01":     { name: "Parking Slot 1 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-  "SNS-02":     { name: "Parking Slot 2 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-  "SNS-03":     { name: "Parking Slot 3 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-  "SNS-04":     { name: "Parking Slot 4 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-  "US-01":      { name: "Entrance Ultrasonic Sensor", layer: "Sensing Layer", type: "Sensor" },
-  "US-02":      { name: "Exit Ultrasonic Sensor", layer: "Sensing Layer", type: "Sensor" }
-};
+      "ESP32-MAIN": { name: "Main Controller", shortName: "Main ESP32", layer: "Core Layer", type: "Controller", pin: "WiFi STA · RTDB", wide: true },
+      "BR-01":      { name: "Entrance Gate", shortName: "Entry Gate", layer: "Access Layer", type: "Barrier", pin: "GPIO 25 (Servo)", wide: true },
+      "BR-02":      { name: "Exit Gate", shortName: "Exit Gate", layer: "Access Layer", type: "Barrier", pin: "GPIO 26 (Servo)", wide: true },
+      "RFID-01":    { name: "Entry RFID Scanner", shortName: "Entry RFID", layer: "Access Layer", type: "RFID Reader", pin: "SPI SS 5 · RST 16", wide: true },
+      "RFID-02":    { name: "Exit RFID Scanner", shortName: "Exit RFID", layer: "Access Layer", type: "RFID Reader", pin: "SPI SS 17 · RST 16", wide: true },
+      "LCD-01":     { name: "Entry I2C Status Display", shortName: "Entry LCD", layer: "Display Layer", type: "Display", pin: "I2C 0x27 (21/22)", wide: false },
+      "LCD-02":     { name: "Exit I2C Status Display", shortName: "Exit LCD", layer: "Display Layer", type: "Display", pin: "I2C 0x26 (21/22)", wide: false },
+      "LED-01":     { name: "Parking Slot 1 Indicator", shortName: "Bay 1A-01 LED", layer: "Display Layer", type: "LED Indicator", pin: "MCP23017 P0-P1", wide: false },
+      "LED-02":     { name: "Parking Slot 2 Indicator", shortName: "Bay 1A-02 LED", layer: "Display Layer", type: "LED Indicator", pin: "MCP23017 P2-P3", wide: false },
+      "LED-03":     { name: "Parking Slot 3 Indicator", shortName: "Bay 1A-03 LED", layer: "Display Layer", type: "LED Indicator", pin: "MCP23017 P4-P5", wide: false },
+      "LED-04":     { name: "Parking Slot 4 Indicator", shortName: "Bay 1A-04 LED", layer: "Display Layer", type: "LED Indicator", pin: "MCP23017 P6-P7", wide: false },
+      "SNS-01":     { name: "Parking Slot 1 IR Sensor", shortName: "Bay 1A-01 IR", layer: "Sensing Layer", type: "Sensor", pin: "GPIO 27 (IR)", wide: false },
+      "SNS-02":     { name: "Parking Slot 2 IR Sensor", shortName: "Bay 1A-02 IR", layer: "Sensing Layer", type: "Sensor", pin: "GPIO 32 (IR)", wide: false },
+      "SNS-03":     { name: "Parking Slot 3 IR Sensor", shortName: "Bay 1A-03 IR", layer: "Sensing Layer", type: "Sensor", pin: "GPIO 33 (IR)", wide: false },
+      "SNS-04":     { name: "Parking Slot 4 IR Sensor", shortName: "Bay 1A-04 IR", layer: "Sensing Layer", type: "Sensor", pin: "GPIO 36 (IR)", wide: false },
+      "US-01":      { name: "Entrance Ultrasonic Sensor", shortName: "Entry Sonar", layer: "Sensing Layer", type: "Sensor", pin: "TRIG 13 / ECHO 34", wide: false },
+      "US-02":      { name: "Exit Ultrasonic Sensor", shortName: "Exit Sonar", layer: "Sensing Layer", type: "Sensor", pin: "TRIG 14 / ECHO 35", wide: false }
+    };
 
+    function formatRelativeSeen(ts) {
+      const n = Number(ts);
+      if (!Number.isFinite(n) || n <= 0) return "No heartbeat yet";
+      const diffSec = Math.max(0, Math.floor((Date.now() - n) / 1000));
+      if (diffSec < 5) return "Just now";
+      if (diffSec < 60) return `${diffSec}s ago`;
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      return `${Math.floor(diffHr / 24)}d ago`;
+    }
 
-    let devices = [];
-    let rawFirebaseDevices = {};
-    let isEsp32Online = false;
-
-    // Helper matching dashboard.html's exact 30-second heartbeat check
+    // Matches exact 30-second heartbeat check
     function checkNodeOnline(fbNode) {
       const timestamp = Number(fbNode?.lastSeenMs);
       return (
@@ -428,122 +685,264 @@ function setSlotLight(index, color) {
     }
 
     function syncDevicesAndRender() {
-      // 1. Check master ESP32-MAIN connection first
       isEsp32Online = checkNodeOnline(rawFirebaseDevices["ESP32-MAIN"]);
 
-      // 2. If ESP32-MAIN is offline, force all components offline
       devices = Object.keys(DEVICE_META).map((id) => {
+        const meta = DEVICE_META[id];
         const fb = rawFirebaseDevices[id] || {};
-        const online = isEsp32Online && checkNodeOnline(fb);
+        let resolvedStatus = "Offline";
+
+        if (id === "ESP32-MAIN") {
+          resolvedStatus = isEsp32Online ? "Online" : "Offline";
+        } else if (fb.status === "Maintenance") {
+          resolvedStatus = "Maintenance";
+        } else if (fb.status === "Offline" || !isEsp32Online) {
+          resolvedStatus = "Offline";
+        } else {
+          resolvedStatus = "Online";
+        }
 
         return {
           id,
-          name: fb.name || DEVICE_META[id].name,
-          layer: fb.layer || DEVICE_META[id].layer,
-          type: fb.type || DEVICE_META[id].type,
-          status: online ? "Online" : "Offline",
-          health: online ? (fb.health ?? 100) : 0
+          name: fb.name || meta.name,
+          shortName: meta.shortName,
+          layer: fb.layer || meta.layer,
+          type: meta.type || fb.type,
+          pin: meta.pin,
+          wide: meta.wide,
+          status: resolvedStatus,
+          lastSeenMs: Number(fb.lastSeenMs) || 0
         };
       });
 
-      filterDevices();
+      const onlineCount = devices.filter(d => d.status === "Online").length;
+      const maintCount = devices.filter(d => d.status === "Maintenance").length;
+      const countNote = document.getElementById("deviceCountNote");
+      if (countNote) {
+        const maintSuffix = maintCount > 0 ? ` · ${maintCount} in maintenance` : "";
+        countNote.textContent = `${onlineCount} / ${devices.length} online${maintSuffix} · Tap any tile to expand`;
+      }
+
+      const sumDot = document.getElementById("espSummaryDot");
+      const sumText = document.getElementById("espSummaryText");
+      if (sumDot && sumText) {
+        sumDot.className = `summary-dot ${isEsp32Online ? "online" : "offline"}`;
+        sumText.textContent = isEsp32Online
+          ? `ESP32-MAIN Online (${onlineCount}/${devices.length} active)`
+          : "ESP32-MAIN Offline (Controls Locked)";
+      }
+
+      syncRoleBanner();
+      applyGateUI("entry");
+      applyGateUI("exit");
+      renderSlots();
+      filterDevices(false);
+
+      if (activeModalDeviceId) {
+        renderDeviceModal(activeModalDeviceId);
+      }
     }
 
-    function filterDevices() {
-      const typeFilter = document.getElementById('typeFilter')?.value || 'All';
-      const searchQuery = (document.getElementById('searchInput')?.value || '').toLowerCase();
-      const tbody = document.getElementById('deviceTableBody');
-      if (!tbody) return;
+    function filterDevices(force = false) {
+      const statusFilter = document.getElementById("statusFilter")?.value || "All";
+      const typeFilter = document.getElementById("typeFilter")?.value || "All";
+      const searchQuery = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+      const grid = document.getElementById("deviceGrid");
+      if (!grid) return;
 
       const filtered = devices.filter(d => {
-        const matchesType = typeFilter === 'All' || d.type === typeFilter;
+        const matchesStatus = statusFilter === "All" || d.status === statusFilter;
+        const matchesType = typeFilter === "All" || d.type === typeFilter;
         const matchesSearch =
           d.id.toLowerCase().includes(searchQuery) ||
           d.name.toLowerCase().includes(searchQuery) ||
-          d.layer.toLowerCase().includes(searchQuery);
-        return matchesType && matchesSearch;
+          d.shortName.toLowerCase().includes(searchQuery) ||
+          d.layer.toLowerCase().includes(searchQuery) ||
+          d.type.toLowerCase().includes(searchQuery);
+        return matchesStatus && matchesType && matchesSearch;
       });
 
+      const gridSig = JSON.stringify({
+        statusFilter,
+        typeFilter,
+        searchQuery,
+        items: filtered.map(d => `${d.id}:${d.status}:${d.name}:${d.layer}`)
+      });
+      if (!force && gridSig === lastGridSig) return;
+      lastGridSig = gridSig;
+
       if (filtered.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="5" style="text-align: center; color: #64748b; padding: 28px;">
-              No hardware devices matching your filter.
-            </td>
-          </tr>
-        `;
+        grid.innerHTML = `<div class="hw-empty-state">No hardware devices matching your filter.</div>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(d => {
-        let colorClass = 'green';
-        if (d.health === 0) colorClass = 'red';
-        else if (d.health < 80) colorClass = 'yellow';
+      grid.innerHTML = filtered.map(d => {
+        const statusKey = d.status.toLowerCase();
+        const iconSvg = HW_TYPE_ICONS[d.type] || HW_TYPE_ICONS["Sensor"];
+        const isMaster = d.id === "ESP32-MAIN";
 
-        const isOnline = d.status === 'Online';
-        const badgeClass = isOnline ? 'online' : 'offline';
-        const btnClass = isOnline ? 'btn-set-offline' : 'btn-set-online';
-        const btnLabel = isOnline ? 'Set Offline' : 'Set Online';
-
-        // Disable button if ESP32-MAIN is offline (or if the row itself is ESP32-MAIN while offline)
-        const isDisabled = !isEsp32Online;
+        if (d.wide) {
+          return `
+            <button
+              type="button"
+              class="hw-tile hw-wide status-${statusKey}${isMaster ? ' is-master' : ''}"
+              onclick="openDeviceModal('${escapeHtml(d.id)}')"
+              aria-label="${escapeHtml(d.name)} (${escapeHtml(d.id)}), status ${escapeHtml(d.status)}"
+            >
+              <div class="hw-tile-top">
+                <div class="hw-tile-icon-wrap">${iconSvg}</div>
+                <span class="hw-status-chip ${statusKey}">
+                  <span class="hw-dot ${statusKey}"></span>
+                  <span>${escapeHtml(d.status)}</span>
+                </span>
+              </div>
+              <div class="hw-tile-body-wide">
+                <span class="hw-tile-id">${escapeHtml(d.id)}</span>
+                <span class="hw-tile-name">${escapeHtml(d.name)}</span>
+                <span class="hw-tile-sub">${escapeHtml(d.layer)} &middot; ${escapeHtml(d.pin)}</span>
+              </div>
+            </button>
+          `;
+        }
 
         return `
-          <tr>
-            <td class="device-id">${d.id}</td>
-            <td>
-              <span class="device-name">${d.name}</span>
-              <span class="device-sub">${d.layer}</span>
-            </td>
-            <td>
-              <div class="health-cell">
-                <div class="progress-track">
-                  <div class="progress-fill bg-${colorClass}" style="width: ${d.health}%"></div>
-                </div>
-                <span class="text-${colorClass}">${d.health}%</span>
-              </div>
-            </td>
-            <td><span class="badge ${badgeClass}">${d.status}</span></td>
-            <td>
-              <button
-                class="${btnClass}"
-                onclick="configureDevice('${d.id}')"
-                ${isDisabled ? 'disabled title="ESP32-MAIN is offline"' : ''}>
-                ${btnLabel}
-              </button>
-            </td>
-          </tr>
+          <button
+            type="button"
+            class="hw-tile hw-square status-${statusKey}"
+            onclick="openDeviceModal('${escapeHtml(d.id)}')"
+            aria-label="${escapeHtml(d.name)} (${escapeHtml(d.id)}), status ${escapeHtml(d.status)}"
+          >
+            <div class="hw-tile-top">
+              <div class="hw-tile-icon-wrap">${iconSvg}</div>
+              <span class="hw-dot ${statusKey}" title="${escapeHtml(d.status)}"></span>
+            </div>
+            <div class="hw-tile-body-sq">
+              <span class="hw-tile-id">${escapeHtml(d.id)}</span>
+              <span class="hw-tile-short">${escapeHtml(d.shortName)}</span>
+            </div>
+            <div class="hw-tile-foot-sq ${statusKey}">${escapeHtml(d.status)}</div>
+          </button>
         `;
-      }).join('');
+      }).join("");
     }
 
-    async function configureDevice(deviceId) {
-      // Block action if ESP32-MAIN is disconnected
-      if (!isEsp32Online) return;
+    function openDeviceModal(deviceId) {
+      activeModalDeviceId = deviceId;
+      renderDeviceModal(deviceId);
+      document.getElementById("deviceDetailModal").classList.add("open");
+    }
 
+    function closeDeviceModal() {
+      activeModalDeviceId = null;
+      document.getElementById("deviceDetailModal").classList.remove("open");
+    }
+
+    function renderDeviceModal(deviceId) {
       const dev = devices.find(d => d.id === deviceId);
       if (!dev) return;
 
-      const nextStatus = dev.status === 'Online' ? 'Offline' : 'Online';
-      const nextHealth = nextStatus === 'Online' ? 100 : 0;
+      const statusKey = dev.status.toLowerCase();
+      const isMaster = dev.id === "ESP32-MAIN";
+      const readOnlyRole = isShiftAttendant();
+      const iconSvg = HW_TYPE_ICONS[dev.type] || HW_TYPE_ICONS["Sensor"];
 
-      if (typeof window.peConfirm === "function") {
-        const ok = await window.peConfirm(
-          `Toggle Device Status`,
-          `Switch ${dev.name} (${dev.id}) to ${nextStatus}?`,
-          { confirmText: `Set ${nextStatus}`, danger: nextStatus === 'Offline' }
-        );
-        if (!ok) return;
+      document.getElementById("hwModalIcon").innerHTML = iconSvg;
+      document.getElementById("hwModalId").textContent = dev.id;
+      document.getElementById("hwModalTitle").textContent = dev.name;
+
+      const badge = document.getElementById("hwModalStatus");
+      badge.textContent = dev.status;
+      badge.className = `badge ${statusKey}`;
+
+      document.getElementById("hwModalLayer").textContent = dev.layer;
+      document.getElementById("hwModalType").textContent = dev.type;
+      document.getElementById("hwModalPin").textContent = dev.pin;
+
+      if (isMaster) {
+        const espSeen = formatRelativeSeen(rawFirebaseDevices["ESP32-MAIN"]?.lastSeenMs);
+        document.getElementById("hwModalLink").textContent = isEsp32Online
+          ? `Heartbeat: ${espSeen}`
+          : `Offline (${espSeen})`;
+      } else {
+        document.getElementById("hwModalLink").textContent = isEsp32Online
+          ? "Via ESP32-MAIN (Online)"
+          : "ESP32-MAIN Disconnected";
       }
+
+      const actionsWrap = document.getElementById("hwModalActionsWrap");
+      if (isMaster) {
+        actionsWrap.innerHTML = `
+          <div class="hw-modal-note">
+            <strong>Heartbeat-Managed Controller:</strong> Status updates automatically from the physical ESP32-MAIN heartbeat every 13 seconds.
+          </div>
+        `;
+      } else if (readOnlyRole) {
+        actionsWrap.innerHTML = `
+          <div class="hw-modal-note">
+            <strong>View-Only Access:</strong> Shift Attendants cannot alter hardware operational states. Contact a Super Admin to flag maintenance or restore devices.
+          </div>
+        `;
+      } else {
+        const disableOnline = !isEsp32Online;
+        const disableOffline = !isEsp32Online && dev.status === "Offline";
+        const isGateBarrier = dev.id === "BR-01" || dev.id === "BR-02";
+
+        actionsWrap.innerHTML = `
+          <div class="hw-ctrl-label">Set Operational Status</div>
+          <div class="hw-status-btn-row">
+            <button
+              type="button"
+              class="hw-state-btn st-online ${dev.status === 'Online' ? 'active' : ''}"
+              onclick="setDeviceStatus('${escapeHtml(dev.id)}', 'Online')"
+              ${disableOnline ? 'disabled title="ESP32-MAIN must be online"' : ''}
+            >Online</button>
+            <button
+              type="button"
+              class="hw-state-btn st-maintenance ${dev.status === 'Maintenance' ? 'active' : ''}"
+              onclick="setDeviceStatus('${escapeHtml(dev.id)}', 'Maintenance')"
+            >Maintenance</button>
+            <button
+              type="button"
+              class="hw-state-btn st-offline ${dev.status === 'Offline' ? 'active' : ''}"
+              onclick="setDeviceStatus('${escapeHtml(dev.id)}', 'Offline')"
+              ${disableOffline ? 'disabled title="Already offline while ESP32-MAIN is disconnected"' : ''}
+            >Offline</button>
+          </div>
+          ${isGateBarrier ? `<div class="hw-modal-note">Setting <strong>${escapeHtml(dev.id)}</strong> to Maintenance or Offline automatically locks its Gate Control card above.</div>` : ''}
+          ${disableOnline ? `<div class="hw-modal-note">ESP32-MAIN is currently offline. You can flag this device for <strong>Maintenance</strong> or clear Maintenance back to <strong>Offline</strong>.</div>` : ''}
+        `;
+      }
+    }
+
+    function setDeviceStatus(deviceId, nextStatus) {
+      if (isShiftAttendant()) return;
+      if (deviceId === "ESP32-MAIN") return;
+      if (nextStatus === "Online" && !isEsp32Online) return;
+
+      const dev = devices.find(d => d.id === deviceId);
+      if (!dev || dev.status === nextStatus) return;
 
       if (typeof window.dbUpdate === "function") {
         window.dbUpdate(`devices/${deviceId}`, {
           status: nextStatus,
-          health: nextHealth,
-          lastSeenMs: nextStatus === 'Online' ? Date.now() : 0
+          lastSeenMs: nextStatus === "Online" ? Date.now() : 0
         });
       }
+
+      if (window.pushNotification) {
+        window.pushNotification(
+          "Hardware Status Changed",
+          `${dev.name} (${dev.id}) set to ${nextStatus}.`,
+          "infra&Hardware.html",
+          "Hardware"
+        );
+      }
     }
+
+    document.getElementById("deviceDetailModal").addEventListener("click", closeDeviceModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeModalDeviceId) closeDeviceModal();
+    });
 
     syncDevicesAndRender();
 
@@ -561,177 +960,6 @@ function setSlotLight(index, color) {
     initFirebaseListener();
     setInterval(syncDevicesAndRender, 3000);
   </script>
--->
-
-
-<script>
-  const DEVICE_META = {
-    "ESP32-MAIN": { name: "Main Controller", layer: "Core Layer", type: "Controller" },
-    "BR-01": { name: "Entrance Gate", layer: "Access Layer", type: "Barrier" },
-    "BR-02": { name: "Exit Gate", layer: "Access Layer", type: "Barrier" },
-    "RFID-01": { name: "Entry RFID Scanner", layer: "Access Layer", type: "RFID Reader" },
-    "RFID-02": { name: "Exit RFID Scanner", layer: "Access Layer", type: "RFID Reader" },
-    "LCD-01": { name: "Entry I2C Status Display", layer: "Display Layer", type: "Display" },
-    "LCD-02": { name: "Exit I2C Status Display", layer: "Display Layer", type: "Display" },
-    "LED-01": { name: "Parking Slot 1 Indicator", layer: "Display Layer", type: "LED Indicator" },
-    "LED-02": { name: "Parking Slot 2 Indicator", layer: "Display Layer", type: "LED Indicator" },
-    "LED-03": { name: "Parking Slot 3 Indicator", layer: "Display Layer", type: "LED Indicator" },
-    "LED-04": { name: "Parking Slot 4 Indicator", layer: "Display Layer", type: "LED Indicator" },
-    "SNS-01": { name: "Parking Slot 1 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-    "SNS-02": { name: "Parking Slot 2 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-    "SNS-03": { name: "Parking Slot 3 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-    "SNS-04": { name: "Parking Slot 4 IR Sensor", layer: "Sensing Layer", type: "Sensor" },
-    "US-01": { name: "Entrance Ultrasonic Sensor", layer: "Sensing Layer", type: "Sensor" },
-    "US-02": { name: "Exit Ultrasonic Sensor", layer: "Sensing Layer", type: "Sensor" }
-  };
-
-  let devices = [];
-  let rawFirebaseDevices = {};
-  let isEsp32Online = false;
-
-  // Helper matching dashboard.html's exact 30-second heartbeat check
-  function checkNodeOnline(fbNode) {
-    const timestamp = Number(fbNode?.lastSeenMs);
-    return (
-      fbNode?.status === "Online" &&
-      Number.isFinite(timestamp) &&
-      timestamp > 0 &&
-      Math.abs(Date.now() - timestamp) < 30000
-    );
-  }
-
-  function syncDevicesAndRender() {
-    // 1. Check master ESP32-MAIN connection first
-    isEsp32Online = checkNodeOnline(rawFirebaseDevices["ESP32-MAIN"]);
-
-    // 2. If ESP32-MAIN is online, all components inherit Online status
-    //    (unless manually toggled to "Offline" via the dashboard button)
-    devices = Object.keys(DEVICE_META).map((id) => {
-      const fb = rawFirebaseDevices[id] || {};
-      const manuallySetOffline = (id !== "ESP32-MAIN" && fb.status === "Offline");
-      const online = isEsp32Online && !manuallySetOffline;
-
-      return {
-        id,
-        name: fb.name || DEVICE_META[id].name,
-        layer: fb.layer || DEVICE_META[id].layer,
-        type: fb.type || DEVICE_META[id].type,
-        status: online ? "Online" : "Offline",
-        health: online ? (fb.health || 100) : 0
-      };
-    });
-
-    filterDevices();
-  }
-
-  function filterDevices() {
-    const typeFilter = document.getElementById('typeFilter')?.value || 'All';
-    const searchQuery = (document.getElementById('searchInput')?.value || '').toLowerCase();
-    const tbody = document.getElementById('deviceTableBody');
-    if (!tbody) return;
-
-    const filtered = devices.filter(d => {
-      const matchesType = typeFilter === 'All' || d.type === typeFilter;
-      const matchesSearch = d.id.toLowerCase().includes(searchQuery) ||
-                            d.name.toLowerCase().includes(searchQuery) ||
-                            d.layer.toLowerCase().includes(searchQuery);
-      return matchesType && matchesSearch;
-    });
-
-    if (filtered.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="5" style="text-align: center; color: #64748b; padding: 28px;">
-            No hardware devices matching your filter.
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    tbody.innerHTML = filtered.map(d => {
-      let colorClass = 'green';
-      if (d.health === 0) colorClass = 'red';
-      else if (d.health < 80) colorClass = 'yellow';
-
-      const isOnline = d.status === 'Online';
-      const badgeClass = isOnline ? 'online' : 'offline';
-      const btnClass = isOnline ? 'btn-set-offline' : 'btn-set-online';
-      const btnLabel = isOnline ? 'Set Offline' : 'Set Online';
-      const isDisabled = !isEsp32Online;
-
-      return `
-        <tr>
-          <td class="device-id">${d.id}</td>
-          <td>
-            <span class="device-name">${d.name}</span>
-            <span class="device-sub">${d.layer}</span>
-          </td>
-          <td>
-            <div class="health-cell">
-              <div class="progress-track">
-                <div class="progress-fill bg-${colorClass}" style="width: ${d.health}%"></div>
-              </div>
-              <span class="text-${colorClass}">${d.health}%</span>
-            </div>
-          </td>
-          <td><span class="badge ${badgeClass}">${d.status}</span></td>
-          <td>
-            <button class="${btnClass}" onclick="configureDevice('${d.id}')" ${isDisabled ? 'disabled title="ESP32-MAIN is offline"' : ''}>
-              ${btnLabel}
-            </button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  async function configureDevice(deviceId) {
-    if (!isEsp32Online) return;
-    const dev = devices.find(d => d.id === deviceId);
-    if (!dev) return;
-
-    const nextStatus = dev.status === 'Online' ? 'Offline' : 'Online';
-    const nextHealth = nextStatus === 'Online' ? 100 : 0;
-
-    if (typeof window.peConfirm === "function") {
-      const ok = await window.peConfirm(
-        `Toggle Device Status`,
-        `Switch ${dev.name} (${dev.id}) to ${nextStatus}?`,
-        { confirmText: `Set ${nextStatus}`, danger: nextStatus === 'Offline' }
-      );
-      if (!ok) return;
-    }
-
-    if (typeof window.dbUpdate === "function") {
-      window.dbUpdate(`devices/${deviceId}`, {
-        status: nextStatus,
-        health: nextHealth,
-        lastSeenMs: nextStatus === 'Online' ? Date.now() : 0
-      });
-    }
-  }
-
-  syncDevicesAndRender();
-
-  function initFirebaseListener(retries = 15) {
-    if (typeof window.dbListen === "function") {
-      window.dbListen("devices", (data) => {
-        rawFirebaseDevices = data || {};
-        syncDevicesAndRender();
-      });
-    } else if (retries > 0) {
-      setTimeout(() => initFirebaseListener(retries - 1), 300);
-    }
-  }
-
-  initFirebaseListener();
-  setInterval(syncDevicesAndRender, 3000);
-</script>
-
-
-
-
 
 </body>
 </html>
