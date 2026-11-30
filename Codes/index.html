@@ -9,52 +9,111 @@
 <body>
 
   <main class="auth-shell">
-    <!-- Left Column: Facility Operations Context -->
-    <aside class="ops-panel" aria-label="Facility Information">
-      <div class="ops-top">
-        <div class="brand-mark">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
-            <path d="M9 17V7h4a3 3 0 0 1 0 6H9"></path>
-          </svg>
-          <span>Park Easy</span>
+    <!-- Left Column: Dark Architectural Operations Panel -->
+    <aside class="ops-panel" aria-label="Facility Operations Overview">
+      <div class="ops-grid-bg" aria-hidden="true"></div>
+
+      <div class="ops-content">
+        <div class="ops-top-bar">
+          <div class="brand-mark">
+            <span class="brand-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                <path d="M9 17V7h4a3 3 0 0 1 0 6H9"></path>
+              </svg>
+            </span>
+            <span class="brand-text">Park Easy</span>
+          </div>
+          <span class="terminal-code">TERM-01 // F1-ZA</span>
         </div>
 
-        <div class="facility-tag">Floor 1 &middot; Zone A &middot; Control Console</div>
+        <div class="ops-hero">
+          <h1 class="ops-heading">Smart Parking Control Console</h1>
+          <p class="ops-copy">
+            Internal operations gateway for gate barriers, Floor 1 bay telemetry, RFID pass authorization, and billing reconciliation.
+          </p>
+        </div>
 
-        <h1 class="ops-heading">Facility Management &amp; Gate Control</h1>
-        <p class="ops-copy">
-          Restricted operations terminal for bay telemetry, RFID pass registry, barrier overrides, and revenue reconciliation.
-        </p>
+        <!-- Architectural Floor 1 Schematic Preview -->
+        <div class="schematic-card" aria-hidden="true">
+          <div class="schematic-head">
+            <span class="schematic-title">FLOOR 1 &middot; ZONE A TOPOLOGY</span>
+            <span class="schematic-chip">ESP32-MAIN &middot; RTDB</span>
+          </div>
+
+          <div class="schematic-bays">
+            <div class="mini-bay">
+              <span class="bay-led led-green"></span>
+              <span class="bay-code">1A-01</span>
+            </div>
+            <div class="mini-bay">
+              <span class="bay-led led-green"></span>
+              <span class="bay-code">1A-02</span>
+            </div>
+            <div class="mini-bay">
+              <span class="bay-led led-amber"></span>
+              <span class="bay-code">1A-03</span>
+            </div>
+            <div class="mini-bay">
+              <span class="bay-led led-red"></span>
+              <span class="bay-code">1A-04</span>
+            </div>
+          </div>
+
+          <div class="schematic-lane">
+            <span class="gate-node">ENTRY RFID</span>
+            <span class="lane-dashes"></span>
+            <span class="lane-dir">ONE WAY &rarr;</span>
+            <span class="lane-dashes"></span>
+            <span class="gate-node">EXIT RFID</span>
+          </div>
+        </div>
+
+        <!-- Strictly 2 Access Tiers -->
+        <div class="tiers-card">
+          <div class="tiers-header">Authorized Access Tiers</div>
+          <div class="tier-list">
+            <div class="tier-item">
+              <div class="tier-badge tier-super">SA</div>
+              <div class="tier-info">
+                <div class="tier-title">Super Admin</div>
+                <div class="tier-desc">Rates, hardware overrides, staff accounts &amp; password resets</div>
+              </div>
+            </div>
+            <div class="tier-item">
+              <div class="tier-badge tier-attendant">AT</div>
+              <div class="tier-info">
+                <div class="tier-title">Shift Attendant</div>
+                <div class="tier-desc">Bay reservations, active checkouts &amp; RFID pass verification</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="ops-bottom">
-        <div class="role-card">
-          <div class="role-card-title">Authorized Access Tiers</div>
-          <div class="role-row">
-            <span class="role-name">Super Admin</span>
-            <span class="role-desc">Rates, hardware overrides, staff &amp; resets</span>
-          </div>
-          <div class="role-row">
-            <span class="role-name">Shift Attendant</span>
-            <span class="role-desc">Bay reservations, checkouts &amp; RFID passes</span>
-          </div>
-        </div>
-
-        <div class="status-strip">
+      <!-- Bottom Live Telemetry Strip -->
+      <div class="ops-footer">
+        <div class="status-pill">
           <span class="status-dot checking" id="dbStatusDot"></span>
-          <span id="dbStatusText">Checking Firebase RTDB connection...</span>
+          <span id="dbStatusText">Connecting to Firebase RTDB...</span>
         </div>
+        <div class="live-clock" id="terminalClock">--:--:--</div>
       </div>
     </aside>
 
-    <!-- Right Column: Operator Login Form -->
-    <section class="form-panel" aria-label="Sign In Form">
-      <div class="form-container">
-        <div class="form-header">
-          <span class="session-pill">Session-Only Login</span>
+    <!-- Right Column: Operator Sign-In Panel -->
+    <section class="form-panel" aria-label="Operator Sign In">
+      <div class="form-card">
+        <div class="form-head">
+          <div class="security-badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>Restricted Admin Terminal</span>
+          </div>
           <h2>Operator Sign In</h2>
-          <p>Enter your assigned administrator or attendant credentials.</p>
+          <p>Authenticate with your assigned Super Admin or Shift Attendant account.</p>
         </div>
 
         <div class="alert-box" id="authAlert" role="alert" hidden></div>
@@ -62,14 +121,22 @@
         <form id="loginForm" novalidate>
           <div class="field-group">
             <label for="email">Work Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              autocomplete="username"
-              placeholder="operator@parkeasy.ph"
-              required
-            >
+            <div class="input-shell">
+              <span class="input-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                </svg>
+              </span>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                autocomplete="username"
+                placeholder="operator@parkeasy.ph"
+                required
+              >
+            </div>
           </div>
 
           <div class="field-group">
@@ -79,7 +146,13 @@
                 Forgot password or locked out?
               </button>
             </div>
-            <div class="password-wrap">
+            <div class="input-shell has-right-action">
+              <span class="input-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </span>
               <input
                 type="password"
                 id="password"
@@ -98,15 +171,27 @@
                 Show
               </button>
             </div>
+            <div class="caps-warning" id="capsWarning" hidden>Caps Lock is on</div>
           </div>
 
           <button type="submit" class="btn-primary" id="submitBtn">
-            Sign In to Console
+            <span>Sign In to Console</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path>
+            </svg>
           </button>
         </form>
 
-        <div class="form-footnote">
-          <strong>Security Notice:</strong> This console does not save credentials on this device. Always sign out before leaving the terminal unattended.
+        <div class="form-footer-meta">
+          <div class="meta-item">
+            <span class="meta-dot"></span>
+            <span>Session-only login (auto sign-out on close)</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-dot"></span>
+            <span>No self-registration; accounts managed by Super Admin</span>
+          </div>
         </div>
       </div>
     </section>
@@ -114,23 +199,39 @@
 
   <!-- Role-Based Password & Access Escalation Modal -->
   <div class="modal-backdrop" id="recoveryModal" role="dialog" aria-modal="true" aria-labelledby="recoveryModalTitle" hidden>
-    <div class="modal-card" id="recoveryModalCard">
+    <div class="modal-card">
       <div class="modal-head">
         <div>
-          <span class="modal-eyebrow">Role-Based Access Control</span>
-          <h3 id="recoveryModalTitle">Request Password Reset</h3>
+          <span class="modal-eyebrow">Role-Based Access Recovery</span>
+          <h3 id="recoveryModalTitle">Verify Identity &amp; Request Reset</h3>
         </div>
         <button type="button" class="modal-close" id="closeRecoveryBtn" aria-label="Close modal">&times;</button>
       </div>
 
-      <div class="policy-notice">
-        Self-service password resets are disabled on this terminal. Submit your details below to notify the <strong>Operations Manager / Super Admin</strong> who manages staff credentials and role permissions.
+      <div class="routing-banner" id="routingBanner">
+        Self-service resets are disabled. This request will be routed to the <strong>Super Admin (Operations &amp; Access Management)</strong> to verify your identity before issuing a reset.
       </div>
 
       <div class="alert-box" id="recoveryAlert" role="alert" hidden></div>
 
-      <!-- Request Form View -->
+      <!-- Request Form -->
       <form id="recoveryForm" novalidate>
+        <div class="field-group">
+          <label>Select Your Assigned Role *</label>
+          <div class="role-selector" role="radiogroup" aria-label="Assigned Role">
+            <label class="role-option active" id="roleOptAttendant">
+              <input type="radio" name="recRole" value="Shift Attendant" checked>
+              <span class="role-opt-title">Shift Attendant</span>
+              <span class="role-opt-sub">Verified by Super Admin</span>
+            </label>
+            <label class="role-option" id="roleOptSuper">
+              <input type="radio" name="recRole" value="Super Admin">
+              <span class="role-opt-title">Super Admin</span>
+              <span class="role-opt-sub">Verified by Facility Owner</span>
+            </label>
+          </div>
+        </div>
+
         <div class="modal-grid">
           <div class="field-group">
             <label for="recFullName">Your Full Name *</label>
@@ -143,83 +244,80 @@
           </div>
 
           <div class="field-group">
-            <label for="recRole">Assigned Role *</label>
-            <select id="recRole" required>
-              <option value="Shift Attendant">Shift Attendant</option>
-              <option value="Facility Supervisor">Facility Supervisor</option>
-              <option value="System / IT Admin">System / IT Admin</option>
+            <label for="recEmail">Registered Work Email *</label>
+            <input
+              type="email"
+              id="recEmail"
+              placeholder="operator@parkeasy.ph"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="recIssueType">Access Issue *</label>
+          <div class="select-shell">
+            <select id="recIssueType" required>
+              <option value="Forgot Password">Forgot Password (Needs Reset)</option>
+              <option value="Account Locked / Suspended">Account Locked or Suspended</option>
+              <option value="Role / Permission Update">Role or Permission Update</option>
             </select>
           </div>
         </div>
 
         <div class="field-group">
-          <label for="recEmail">Registered Work Email *</label>
-          <input
-            type="email"
-            id="recEmail"
-            placeholder="operator@parkeasy.ph"
-            required
-          >
-        </div>
-
-        <div class="field-group">
-          <label for="recIssueType">Request Type *</label>
-          <select id="recIssueType" required>
-            <option value="Forgot Password">Forgot Password (Needs Reset)</option>
-            <option value="Account Locked / Suspended">Account Locked or Suspended</option>
-            <option value="Role / Permission Update">Role or Permission Update</option>
-          </select>
-        </div>
-
-        <div class="field-group">
-          <label for="recVerifyNote">Identity Verification Details *</label>
+          <label for="recVerifyNote" id="recVerifyLabel">Identity Verification Details *</label>
           <textarea
             id="recVerifyNote"
             rows="3"
-            placeholder="Provide your Staff ID, assigned shift schedule, or supervisor name so the Super Admin can verify your identity."
+            placeholder="Enter your Staff ID, assigned shift schedule, or on-duty Super Admin name for verification."
             required
           ></textarea>
         </div>
 
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="cancelRecoveryBtn">Cancel</button>
-          <button type="submit" class="btn-primary" id="submitRecoveryBtn">Send Verification Request</button>
+          <button type="submit" class="btn-primary btn-modal-submit" id="submitRecoveryBtn">Submit Verification Request</button>
         </div>
       </form>
 
-      <!-- Confirmation Receipt View (Shown after submission) -->
+      <!-- Confirmation Receipt -->
       <div class="receipt-box" id="recoveryReceipt" hidden>
-        <div class="receipt-badge">Escalated to Super Admin</div>
-        <h4>Verification Request Logged</h4>
+        <div class="receipt-badge">Request Logged &amp; Escalated</div>
+        <h4>Identity Verification Pending</h4>
         <p id="receiptSummary">
-          Your request has been routed to the Operations Manager / Super Admin for manual identity verification.
+          Your access request has been logged and flagged for the administrator managing your role tier.
         </p>
 
         <div class="receipt-meta">
           <div class="receipt-row">
             <span>Reference ID</span>
-            <strong id="recRefId">REQ-0000</strong>
+            <strong class="mono-val" id="recRefId">REQ-0000</strong>
           </div>
           <div class="receipt-row">
             <span>Requester</span>
             <strong id="recReceiptName">--</strong>
           </div>
           <div class="receipt-row">
-            <span>Role &amp; Issue</span>
+            <span>Assigned Role</span>
             <strong id="recReceiptRole">--</strong>
           </div>
           <div class="receipt-row">
-            <span>Routed To</span>
-            <strong>Operations &amp; Role Management</strong>
+            <span>Issue Type</span>
+            <strong id="recReceiptIssue">--</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Escalated To</span>
+            <strong id="recReceiptTarget">Super Admin (Access Management)</strong>
           </div>
         </div>
 
         <p class="receipt-hint">
-          If you are currently on shift at a gate terminal, follow up directly with your on-duty Super Admin and quote your Reference ID above.
+          If you are currently on shift at a gate console, notify your designated access manager directly and quote the Reference ID above.
         </p>
 
         <div class="modal-actions">
-          <button type="button" class="btn-primary" id="doneRecoveryBtn">Back to Sign In</button>
+          <button type="button" class="btn-primary btn-modal-submit" id="doneRecoveryBtn">Back to Sign In</button>
         </div>
       </div>
     </div>
@@ -264,14 +362,26 @@
     const emailInput = document.getElementById("email");
     const passwordInput = document.getElementById("password");
     const togglePwBtn = document.getElementById("togglePwBtn");
+    const capsWarning = document.getElementById("capsWarning");
     const submitBtn = document.getElementById("submitBtn");
     const authAlert = document.getElementById("authAlert");
     const dbStatusDot = document.getElementById("dbStatusDot");
     const dbStatusText = document.getElementById("dbStatusText");
+    const terminalClock = document.getElementById("terminalClock");
 
     let isSubmittingLogin = false;
     let failedAttempts = 0;
     let lockoutUntil = 0;
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      if (terminalClock) terminalClock.textContent = `${hh}:${mm}:${ss} PHT`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
 
     function showAlert(el, message, type = "error") {
       el.textContent = message;
@@ -289,8 +399,8 @@
       const connected = Boolean(snap.val());
       dbStatusDot.className = `status-dot ${connected ? "online" : "offline"}`;
       dbStatusText.textContent = connected
-        ? "Firebase RTDB Synced · Terminal Ready"
-        : "Database Offline · Check Network Connection";
+        ? "Firebase RTDB Synced"
+        : "Database Offline";
     });
 
     // 2. Redirect if an active session already exists
@@ -301,7 +411,7 @@
       }
     });
 
-    // 3. Password Show / Hide Toggle
+    // 3. Password Toggle & Caps Lock Detection
     togglePwBtn.addEventListener("click", () => {
       const reveal = passwordInput.type === "password";
       passwordInput.type = reveal ? "text" : "password";
@@ -309,6 +419,15 @@
       togglePwBtn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
       togglePwBtn.setAttribute("aria-pressed", String(reveal));
     });
+
+    const checkCapsLock = (e) => {
+      if (typeof e.getModifierState === "function") {
+        capsWarning.hidden = !e.getModifierState("CapsLock");
+      }
+    };
+    passwordInput.addEventListener("keyup", checkCapsLock);
+    passwordInput.addEventListener("keydown", checkCapsLock);
+    passwordInput.addEventListener("blur", () => { capsWarning.hidden = true; });
 
     // 4. Operator Sign-In Handler (Session-Only Persistence + Role Check)
     loginForm.addEventListener("submit", async (e) => {
@@ -332,14 +451,13 @@
 
       isSubmittingLogin = true;
       submitBtn.disabled = true;
-      submitBtn.textContent = "Verifying credentials...";
+      submitBtn.querySelector("span").textContent = "Verifying credentials...";
 
       try {
         await setPersistence(auth, browserSessionPersistence);
         const cred = await signInWithEmailAndPassword(auth, email, password);
         const uid = cred.user.uid;
 
-        // Optional role check in /admins/{uid} (gracefully defaults if node doesn't exist yet)
         let role = "Super Admin";
         let displayName = email.split("@")[0];
         try {
@@ -351,7 +469,7 @@
               sessionStorage.removeItem("parkEasyLoggedIn");
               isSubmittingLogin = false;
               submitBtn.disabled = false;
-              submitBtn.textContent = "Sign In to Console";
+              submitBtn.querySelector("span").textContent = "Sign In to Console";
               showAlert(authAlert, "This operator account is suspended. Contact your Super Admin.");
               return;
             }
@@ -359,7 +477,7 @@
             if (profile.name) displayName = profile.name;
           }
         } catch (_) {
-          // If /admins is not populated or unreadable yet, allow authenticated Firebase user
+          // Allow authenticated Firebase user if /admins node is not yet populated
         }
 
         sessionStorage.setItem("parkEasyLoggedIn", "true");
@@ -383,16 +501,16 @@
           } else if (code === "auth/invalid-email") {
             showAlert(authAlert, "Enter a valid work email address.");
           } else {
-            showAlert(authAlert, "Incorrect email or password. Use 'Forgot password' to contact your Super Admin.");
+            showAlert(authAlert, "Incorrect email or password. Use 'Forgot password' to contact access management.");
           }
         }
 
         submitBtn.disabled = false;
-        submitBtn.textContent = "Sign In to Console";
+        submitBtn.querySelector("span").textContent = "Sign In to Console";
       }
     });
 
-    // 5. Role-Based Password Reset & Verification Modal
+    // 5. Role-Based Password Reset & Identity Verification Modal (Strictly 2 Roles)
     const recoveryModal = document.getElementById("recoveryModal");
     const openRecoveryBtn = document.getElementById("openRecoveryBtn");
     const closeRecoveryBtn = document.getElementById("closeRecoveryBtn");
@@ -403,16 +521,50 @@
     const recoveryAlert = document.getElementById("recoveryAlert");
     const submitRecoveryBtn = document.getElementById("submitRecoveryBtn");
 
+    const routingBanner = document.getElementById("routingBanner");
+    const roleOptAttendant = document.getElementById("roleOptAttendant");
+    const roleOptSuper = document.getElementById("roleOptSuper");
+    const roleRadios = document.querySelectorAll('input[name="recRole"]');
+
     const recFullName = document.getElementById("recFullName");
-    const recRole = document.getElementById("recRole");
     const recEmail = document.getElementById("recEmail");
     const recIssueType = document.getElementById("recIssueType");
     const recVerifyNote = document.getElementById("recVerifyNote");
+
+    function getSelectedRole() {
+      const checked = document.querySelector('input[name="recRole"]:checked');
+      return checked ? checked.value : "Shift Attendant";
+    }
+
+    function syncRoleRoutingUI() {
+      const role = getSelectedRole();
+      const isSuper = role === "Super Admin";
+
+      roleOptAttendant.classList.toggle("active", !isSuper);
+      roleOptSuper.classList.toggle("active", isSuper);
+
+      if (isSuper) {
+        routingBanner.innerHTML =
+          "Self-service resets are disabled. Super Admin recovery requests are routed to the <strong>Facility Owner / Secondary Super Admin</strong> for master identity verification.";
+        recVerifyNote.placeholder =
+          "Enter your Admin ID, backup contact number, or authorization reference so the Facility Owner can verify your identity.";
+      } else {
+        routingBanner.innerHTML =
+          "Self-service resets are disabled. Shift Attendant requests are routed to the <strong>Super Admin (Operations &amp; Access Management)</strong> for identity verification.";
+        recVerifyNote.placeholder =
+          "Enter your Staff ID, assigned shift schedule, or on-duty Super Admin name so your identity can be verified.";
+      }
+    }
+
+    roleRadios.forEach((radio) => {
+      radio.addEventListener("change", syncRoleRoutingUI);
+    });
 
     function openRecoveryModal() {
       hideAlert(recoveryAlert);
       recoveryForm.hidden = false;
       recoveryReceipt.hidden = true;
+      syncRoleRoutingUI();
       if (emailInput.value.trim() && !recEmail.value.trim()) {
         recEmail.value = emailInput.value.trim();
       }
@@ -444,17 +596,21 @@
       hideAlert(recoveryAlert);
 
       const fullName = recFullName.value.trim();
-      const role = recRole.value;
+      const role = getSelectedRole();
       const email = recEmail.value.trim();
       const issueType = recIssueType.value;
       const verifyNote = recVerifyNote.value.trim();
 
       if (!fullName || !email || !verifyNote) {
-        showAlert(recoveryAlert, "Please complete your name, work email, and identity verification details.");
+        showAlert(recoveryAlert, "Complete your full name, work email, and identity verification details.");
         return;
       }
 
       const refId = "REQ-" + String(Math.floor(1000 + Math.random() * 9000));
+      const escalatedTo = role === "Super Admin"
+        ? "Facility Owner / Secondary Super Admin"
+        : "Super Admin (Access Management)";
+
       submitRecoveryBtn.disabled = true;
       submitRecoveryBtn.textContent = "Submitting request...";
 
@@ -466,17 +622,16 @@
         issueType,
         verificationNote: verifyNote,
         status: "Pending Admin Verification",
-        routedTo: "Operations Manager / Super Admin",
+        routedTo: escalatedTo,
         createdAt: Date.now()
       };
 
       try {
         await set(ref(db, `passwordResetRequests/${refId}`), payload);
       } catch (_) {
-        // Even if unauthenticated RTDB rules block pre-login writes, still log locally & show receipt
+        // Safe fallback if pre-login writes are restricted by RTDB rules
       }
 
-      // Queue an in-browser notification so the Super Admin bell icon flags it on this terminal
       try {
         const existing = JSON.parse(localStorage.getItem("parkEasyNotifs") || "[]");
         const now = new Date();
@@ -491,10 +646,12 @@
 
       document.getElementById("recRefId").textContent = refId;
       document.getElementById("recReceiptName").textContent = `${fullName} (${email})`;
-      document.getElementById("recReceiptRole").textContent = `${role} · ${issueType}`;
+      document.getElementById("recReceiptRole").textContent = role;
+      document.getElementById("recReceiptIssue").textContent = issueType;
+      document.getElementById("recReceiptTarget").textContent = escalatedTo;
 
       submitRecoveryBtn.disabled = false;
-      submitRecoveryBtn.textContent = "Send Verification Request";
+      submitRecoveryBtn.textContent = "Submit Verification Request";
       recoveryForm.hidden = true;
       recoveryReceipt.hidden = false;
     });
