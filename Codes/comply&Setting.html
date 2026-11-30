@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Compliance &amp; Settings - Park Easy</title>
+  <title>Park Easy - Compliance &amp; Settings</title>
   <link rel="stylesheet" href="global.css">
   <link rel="stylesheet" href="comply&Setting.css">
 </head>
@@ -41,19 +41,30 @@
       <!-- Page Overview Header -->
       <div class="section-header">
         <div>
-          <h2>Compliance &amp; Settings</h2>
-          <p>Configure your facility and compliance requirements</p>
+          <h2>Compliance &amp; System Settings</h2>
+          <p>Configure facility details, track regulatory permits, manage operator roles, and control operational alerts.</p>
+        </div>
+        <span class="settings-sync-pill" id="settingsSyncPill">Synced with Firebase</span>
+      </div>
+
+      <!-- Role Lock Banner (Shown only for Shift Attendant role) -->
+      <div class="settings-role-banner" id="settingsRoleBanner" hidden>
+        <span class="banner-icon" data-icon="lock"></span>
+        <div>
+          <strong>View-Only Mode (Shift Attendant):</strong> Facility configuration, compliance permits, user role management, and alert settings require a Super Admin account.
         </div>
       </div>
 
       <!-- Horizontal Sub-Navigation Tabs -->
-      <div class="settings-tabs">
-        <button class="settings-tab active" onclick="switchTab('general', this)">General</button>
-        <button class="settings-tab" onclick="switchTab('compliance', this)">
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="settings-tab active" role="tab" aria-selected="true" onclick="switchTab('general', this)">General</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" onclick="switchTab('compliance', this)">
           Compliance <span class="tab-badge" id="complianceBadge" style="display: none;">0</span>
         </button>
-        <button class="settings-tab" onclick="switchTab('users', this)">Users &amp; Roles</button>
-        <button class="settings-tab" onclick="switchTab('notifications', this)">Notifications</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" onclick="switchTab('users', this)">
+          Users &amp; Roles <span class="tab-count-chip" id="usersCountBadge">0</span>
+        </button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" onclick="switchTab('notifications', this)">Notifications</button>
       </div>
 
       <!-- TAB 1: GENERAL INFORMATION -->
@@ -64,7 +75,7 @@
               <div class="icon-badge" data-icon="info"></div>
               <div>
                 <h3>General Information</h3>
-                <p>Basic facility details and operating preferences</p>
+                <p>Basic facility details, operating hours, and currency preferences</p>
               </div>
             </div>
           </div>
@@ -72,42 +83,48 @@
           <form id="generalForm" class="settings-form" onsubmit="return false;">
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="lotName">Parking lot name</label>
-                <input type="text" id="lotName" value="" data-default="">
+                <label for="lotName">Parking Lot Name *</label>
+                <input type="text" id="lotName" placeholder="e.g., Park Easy Smart Terminal" oninput="markDirty()">
               </div>
               <div class="form-group">
-                <label for="contactNum">Contact number</label>
-                <input type="text" id="contactNum" value="" data-default="">
+                <label for="contactNum">Facility Contact Number</label>
+                <input
+                  type="text"
+                  id="contactNum"
+                  placeholder="e.g., 09171234567"
+                  maxlength="16"
+                  oninput="this.value = this.value.replace(/[^0-9+\-\s()]/g, ''); markDirty();"
+                >
               </div>
             </div>
 
             <div class="form-group">
-              <label for="address">Complete address</label>
-              <input type="text" id="address" value="" data-default="">
+              <label for="address">Complete Facility Address</label>
+              <input type="text" id="address" placeholder="e.g., Alangilan, Batangas City, Batangas" oninput="markDirty()">
             </div>
 
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="openTime">Opening time</label>
-                <input type="time" id="openTime" value="" data-default="">
+                <label for="openTime">Opening Time</label>
+                <input type="time" id="openTime" onchange="markDirty()">
               </div>
               <div class="form-group">
-                <label for="closeTime">Closing time</label>
-                <input type="time" id="closeTime" value="" data-default="">
+                <label for="closeTime">Closing Time</label>
+                <input type="time" id="closeTime" onchange="markDirty()">
               </div>
             </div>
 
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="numFloors">Number of floors</label>
-                <input type="number" id="numFloors" min="1" max="20" value="1" data-default="1">
+                <label for="numFloors">Number of Floors (1 to 20)</label>
+                <input type="number" id="numFloors" min="1" max="20" value="1" oninput="markDirty()">
               </div>
               <div class="form-group">
-                <label for="currency">Currency</label>
-                <select id="currency" data-default="PHP">
-                  <option value="PHP" selected>PHP - Philippine Peso</option>
-                  <option value="USD">USD - US Dollar</option>
-                  <option value="SGD">SGD - Singapore Dollar</option>
+                <label for="currency">Billing Currency</label>
+                <select id="currency" onchange="markDirty()">
+                  <option value="PHP" selected>PHP - Philippine Peso (&#8369;)</option>
+                  <option value="USD">USD - US Dollar ($)</option>
+                  <option value="SGD">SGD - Singapore Dollar (S$)</option>
                 </select>
               </div>
             </div>
@@ -123,94 +140,16 @@
               <div class="icon-badge" data-icon="file"></div>
               <div>
                 <h3>Compliance Documents</h3>
-                <p>Keep permits and certificates current</p>
+                <p>Track permits and certificates; permits expiring within 30 days are flagged automatically</p>
               </div>
             </div>
-            <button type="button" class="btn-primary-sm" onclick="addComplianceDoc()">+ Add Document</button>
+            <button type="button" class="btn-primary-sm" id="addDocBtn" onclick="addComplianceDoc()">+ Add Document</button>
           </div>
 
           <div class="doc-list" id="complianceDocList">
-            <div class="doc-row" data-status="none">
-              <div class="doc-info">
-                <div class="doc-icon" data-icon="file"></div>
-                <div>
-                  <div class="doc-title">Business Permit</div>
-                  <div class="doc-file">No document uploaded</div>
-                </div>
-              </div>
-              <div class="doc-expiry">
-                <span class="expiry-label">EXPIRY DATE</span>
-                <span class="expiry-date">-</span>
-              </div>
-              <div class="doc-actions">
-                <span class="status-pill exp-none">Not Uploaded</span>
-                <button type="button" class="btn-outline-sm" onclick="triggerUpload(this)" style="display: inline-flex; align-items: center; gap: 6px;">
-                  <span data-icon="upload"></span> Upload
-                </button>
-              </div>
-            </div>
-
-            <div class="doc-row" data-status="none">
-              <div class="doc-info">
-                <div class="doc-icon" data-icon="file"></div>
-                <div>
-                  <div class="doc-title">Fire Safety Certificate</div>
-                  <div class="doc-file">No document uploaded</div>
-                </div>
-              </div>
-              <div class="doc-expiry">
-                <span class="expiry-label">EXPIRY DATE</span>
-                <span class="expiry-date">-</span>
-              </div>
-              <div class="doc-actions">
-                <span class="status-pill exp-none">Not Uploaded</span>
-                <button type="button" class="btn-outline-sm" onclick="triggerUpload(this)" style="display: inline-flex; align-items: center; gap: 6px;">
-                  <span data-icon="upload"></span> Upload
-                </button>
-              </div>
-            </div>
-
-            <div class="doc-row" data-status="none">
-              <div class="doc-info">
-                <div class="doc-icon" data-icon="file"></div>
-                <div>
-                  <div class="doc-title">Data Privacy Registration</div>
-                  <div class="doc-file">No document uploaded</div>
-                </div>
-              </div>
-              <div class="doc-expiry">
-                <span class="expiry-label">EXPIRY DATE</span>
-                <span class="expiry-date">-</span>
-              </div>
-              <div class="doc-actions">
-                <span class="status-pill exp-none">Not Uploaded</span>
-                <button type="button" class="btn-outline-sm" onclick="triggerUpload(this)" style="display: inline-flex; align-items: center; gap: 6px;">
-                  <span data-icon="upload"></span> Upload
-                </button>
-              </div>
-            </div>
-
-            <div class="doc-row" data-status="none">
-              <div class="doc-info">
-                <div class="doc-icon" data-icon="file"></div>
-                <div>
-                  <div class="doc-title">BIR Official Receipts</div>
-                  <div class="doc-file">No document uploaded</div>
-                </div>
-              </div>
-              <div class="doc-expiry">
-                <span class="expiry-label">EXPIRY DATE</span>
-                <span class="expiry-date">-</span>
-              </div>
-              <div class="doc-actions">
-                <span class="status-pill exp-none">Not Uploaded</span>
-                <button type="button" class="btn-outline-sm" onclick="triggerUpload(this)" style="display: inline-flex; align-items: center; gap: 6px;">
-                  <span data-icon="upload"></span> Upload
-                </button>
-              </div>
-            </div>
+            <!-- Populated by JS -->
           </div>
-          <input type="file" id="hiddenFileInput" accept=".pdf,.png,.jpg" style="display: none;">
+          <input type="file" id="hiddenFileInput" accept=".pdf,.png,.jpg,.jpeg" style="display: none;">
         </div>
       </section>
 
@@ -222,10 +161,10 @@
               <div class="icon-badge" data-icon="users"></div>
               <div>
                 <h3>Users &amp; Roles</h3>
-                <p>Control access to your parking dashboard</p>
+                <p>Control dashboard access levels for Super Admins and Shift Attendants</p>
               </div>
             </div>
-            <button type="button" class="btn-primary-sm" onclick="addNewUser()">+ Add User</button>
+            <button type="button" class="btn-primary-sm" id="addUserBtn" onclick="addNewUser()">+ Add User</button>
           </div>
 
           <div class="table-wrapper">
@@ -237,13 +176,12 @@
                   <th>ROLE</th>
                   <th>STATUS</th>
                   <th>LAST ACTIVE</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="usersTableBody">
-                <tr id="emptyUsersRow">
-                  <td colspan="5" class="text-muted" style="text-align: center; padding: 28px;">
-                    No users registered yet.
-                  </td>
+                <tr class="empty-row">
+                  <td colspan="6" class="empty-cell">No users registered yet.</td>
                 </tr>
               </tbody>
             </table>
@@ -259,7 +197,7 @@
               <div class="icon-badge" data-icon="bell"></div>
               <div>
                 <h3>Notification Preferences</h3>
-                <p>Choose which operational alerts you receive</p>
+                <p>Choose which real-time operational alerts appear in your console</p>
               </div>
             </div>
           </div>
@@ -267,33 +205,44 @@
           <div class="notify-list">
             <div class="notify-row">
               <div class="notify-text">
-                <div class="notify-title">Gate failure</div>
-                <div class="notify-sub">Alert immediately when a gate fails to open or close.</div>
+                <div class="notify-title">Gate Failure Alerts</div>
+                <div class="notify-sub">Alert immediately when an entry or exit barrier fails to open or close.</div>
               </div>
               <label class="switch">
-                <input type="checkbox" id="notifGateFailure" data-default="false">
+                <input type="checkbox" id="notifGateFailure" onchange="markDirty()">
                 <span class="slider"></span>
               </label>
             </div>
 
             <div class="notify-row">
               <div class="notify-text">
-                <div class="notify-title">Device offline</div>
-                <div class="notify-sub">Notify when hardware is disconnected for over 2 minutes.</div>
+                <div class="notify-title">ESP32 / Hardware Offline</div>
+                <div class="notify-sub">Notify when ESP32-MAIN or a peripheral loses heartbeat for over 30 seconds.</div>
               </div>
               <label class="switch">
-                <input type="checkbox" id="notifDeviceOffline" data-default="false">
+                <input type="checkbox" id="notifDeviceOffline" onchange="markDirty()">
                 <span class="slider"></span>
               </label>
             </div>
 
             <div class="notify-row">
               <div class="notify-text">
-                <div class="notify-title">Parking lot full</div>
-                <div class="notify-sub">Send an alert when available capacity reaches zero.</div>
+                <div class="notify-title">Parking Lot Full Capacity</div>
+                <div class="notify-sub">Send an alert when all monitored parking bays become occupied or locked.</div>
               </div>
               <label class="switch">
-                <input type="checkbox" id="notifLotFull" data-default="false">
+                <input type="checkbox" id="notifLotFull" onchange="markDirty()">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="notify-row">
+              <div class="notify-text">
+                <div class="notify-title">Low Subscriber RFID Balance</div>
+                <div class="notify-sub">Flag subscribers whose prepaid RFID wallet drops below &#8369;100.00.</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="notifLowBalance" onchange="markDirty()">
                 <span class="slider"></span>
               </label>
             </div>
@@ -302,11 +251,14 @@
       </section>
 
       <!-- Bottom Confirm Bar -->
-      <div class="confirm-bar">
-        <span class="confirm-note" id="saveStatusText">Changes are saved only when you confirm.</span>
+      <div class="confirm-bar" id="confirmBar">
+        <div class="confirm-note-wrap">
+          <span class="confirm-dot" id="confirmDot"></span>
+          <span class="confirm-note" id="saveStatusText">All settings are synced. Changes are saved when you confirm.</span>
+        </div>
         <div class="confirm-actions">
-          <button type="button" class="btn-cancel" onclick="resetChanges()">Cancel</button>
-          <button type="button" class="btn-save" onclick="saveChanges()">Save Changes</button>
+          <button type="button" class="btn-cancel" id="cancelChangesBtn" onclick="resetChanges()" disabled>Discard Changes</button>
+          <button type="button" class="btn-save" id="saveChangesBtn" onclick="saveChanges()" disabled>Save Changes</button>
         </div>
       </div>
 
@@ -324,7 +276,57 @@
 
   <script src="global.js"></script>
   <script>
+    const DEFAULT_DOCS = [
+      { title: "Business Permit", file: "No document uploaded", expiry: "-", status: "none", core: true },
+      { title: "Fire Safety Certificate", file: "No document uploaded", expiry: "-", status: "none", core: true },
+      { title: "Data Privacy Registration", file: "No document uploaded", expiry: "-", status: "none", core: true },
+      { title: "BIR Official Receipts", file: "No document uploaded", expiry: "-", status: "none", core: true }
+    ];
+
+    let savedSnapshot = {
+      general: {
+        lotName: "Park Easy Smart Parking",
+        contactNum: "",
+        address: "",
+        openTime: "06:00",
+        closeTime: "22:00",
+        numFloors: "1",
+        currency: "PHP"
+      },
+      docs: DEFAULT_DOCS.map(d => ({ ...d })),
+      users: [],
+      notifications: {
+        gateFailure: false,
+        deviceOffline: false,
+        lotFull: false,
+        lowBalance: false
+      }
+    };
+
+    let docsList = DEFAULT_DOCS.map(d => ({ ...d }));
     let usersList = [];
+    let hasUnsavedChanges = false;
+    let initialLoaded = false;
+    let activeUploadDocIndex = -1;
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[c]));
+    }
+
+    function isShiftAttendant() {
+      const role = String(sessionStorage.getItem("parkEasyRole") || "Super Admin").trim().toLowerCase();
+      return role === "shift attendant";
+    }
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
 
     function switchTab(tabId, btnElement) {
       document.querySelectorAll('.tab-panel').forEach(panel => {
@@ -332,280 +334,760 @@
       });
       document.querySelectorAll('.settings-tab').forEach(btn => {
         btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
       });
 
-      document.getElementById('tab-' + tabId).classList.add('active');
-      btnElement.classList.add('active');
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.add('active');
+      if (btnElement) {
+        btnElement.classList.add('active');
+        btnElement.setAttribute('aria-selected', 'true');
+      }
     }
 
-    let activeDocRow = null;
+    // =========================================================
+    // Role Lock & Dirty State Controls
+    // =========================================================
+    function applyRoleLock() {
+      const readOnly = isShiftAttendant();
+      const banner = document.getElementById('settingsRoleBanner');
+      if (banner) banner.hidden = !readOnly;
+
+      document.querySelectorAll('#generalForm input, #generalForm select, .notify-list input[type="checkbox"]').forEach(el => {
+        el.disabled = readOnly;
+      });
+
+      const addDocBtn = document.getElementById('addDocBtn');
+      const addUserBtn = document.getElementById('addUserBtn');
+      if (addDocBtn) addDocBtn.disabled = readOnly;
+      if (addUserBtn) addUserBtn.disabled = readOnly;
+
+      syncConfirmBarState();
+    }
+
+    function syncConfirmBarState() {
+      const readOnly = isShiftAttendant();
+      const saveBtn = document.getElementById('saveChangesBtn');
+      const cancelBtn = document.getElementById('cancelChangesBtn');
+      const bar = document.getElementById('confirmBar');
+      const dot = document.getElementById('confirmDot');
+      const syncPill = document.getElementById('settingsSyncPill');
+
+      if (saveBtn) saveBtn.disabled = readOnly || !hasUnsavedChanges;
+      if (cancelBtn) cancelBtn.disabled = readOnly || !hasUnsavedChanges;
+
+      if (bar) bar.classList.toggle('is-dirty', !readOnly && hasUnsavedChanges);
+      if (dot) {
+        dot.className = 'confirm-dot ' + (hasUnsavedChanges ? 'dirty' : 'synced');
+      }
+      if (syncPill) {
+        syncPill.textContent = hasUnsavedChanges ? 'Unsaved Changes' : 'Synced with Firebase';
+        syncPill.classList.toggle('dirty', hasUnsavedChanges);
+      }
+    }
+
+    function markDirty(customMessage = '') {
+      if (isShiftAttendant()) return;
+      hasUnsavedChanges = true;
+      showStatusMessage(customMessage || 'You have unsaved changes. Click Save Changes to sync to Firebase.', 'warn');
+      syncConfirmBarState();
+    }
+
+    function showStatusMessage(msg, tone = 'muted') {
+      const statusEl = document.getElementById('saveStatusText');
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.className = `confirm-note tone-${tone}`;
+    }
+
+    // =========================================================
+    // Compliance Documents & Automatic Expiry Status
+    // =========================================================
+    function evaluateDocStatus(doc) {
+      const hasFile = doc.file && doc.file !== 'No document uploaded';
+      if (!hasFile && (!doc.status || doc.status === 'none')) {
+        return { key: 'none', label: 'Not Uploaded', needsAttention: true };
+      }
+
+      const rawExpiry = String(doc.expiry || '').trim();
+      if (!rawExpiry || rawExpiry === '-' || rawExpiry.toLowerCase() === 'uploaded') {
+        return { key: 'valid', label: 'Valid', needsAttention: false };
+      }
+
+      // Parse YYYY-MM-DD safely in local time, or fallback to Date.parse for legacy strings
+      let expiryDate = null;
+      const isoMatch = rawExpiry.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (isoMatch) {
+        expiryDate = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]), 23, 59, 59);
+      } else {
+        const parsedMs = Date.parse(rawExpiry);
+        if (!isNaN(parsedMs)) expiryDate = new Date(parsedMs);
+      }
+
+      if (!expiryDate) {
+        return { key: 'valid', label: 'Valid', needsAttention: false };
+      }
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const diffDays = Math.ceil((expiryDate.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return { key: 'expired', label: 'Expired', needsAttention: true };
+      }
+      if (diffDays <= 30) {
+        return { key: 'expiring', label: `Expiring (${diffDays}d)`, needsAttention: true };
+      }
+      return { key: 'valid', label: 'Valid', needsAttention: false };
+    }
+
+    function formatExpiryDisplay(rawExpiry) {
+      const trimmed = String(rawExpiry || '').trim();
+      if (!trimmed || trimmed === '-') return '-';
+      const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (isoMatch) {
+        const d = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      return trimmed;
+    }
+
+    function toIsoDateValue(rawExpiry) {
+      const trimmed = String(rawExpiry || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+      const parsedMs = Date.parse(trimmed);
+      if (!isNaN(parsedMs)) {
+        const d = new Date(parsedMs);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      // Default 1 year from today
+      const nextYr = new Date();
+      nextYr.setFullYear(nextYr.getFullYear() + 1);
+      return `${nextYr.getFullYear()}-${String(nextYr.getMonth() + 1).padStart(2, '0')}-${String(nextYr.getDate()).padStart(2, '0')}`;
+    }
+
+    function renderDocsList() {
+      const container = document.getElementById('complianceDocList');
+      const badge = document.getElementById('complianceBadge');
+      const readOnly = isShiftAttendant();
+
+      let attentionCount = 0;
+
+      if (!docsList || docsList.length === 0) {
+        container.innerHTML = `<div class="doc-empty-state">No compliance documents configured. Click "+ Add Document" to track a permit.</div>`;
+        if (badge) badge.style.display = 'none';
+        return;
+      }
+
+      container.innerHTML = docsList.map((doc, idx) => {
+        const evalRes = evaluateDocStatus(doc);
+        if (evalRes.needsAttention) attentionCount++;
+
+        const isUploaded = evalRes.key !== 'none';
+        const uploadLabel = isUploaded ? 'Replace' : 'Upload';
+
+        return `
+          <div class="doc-row" data-status="${evalRes.key}">
+            <div class="doc-info">
+              <div class="doc-icon" data-icon="file"></div>
+              <div class="doc-text-wrap">
+                <div class="doc-title">${escapeHtml(doc.title)}</div>
+                <div class="doc-file">${escapeHtml(doc.file || 'No document uploaded')}</div>
+              </div>
+            </div>
+            <div class="doc-expiry">
+              <span class="expiry-label">EXPIRY DATE</span>
+              <span class="expiry-date mono-num">${escapeHtml(formatExpiryDisplay(doc.expiry))}</span>
+            </div>
+            <div class="doc-actions">
+              <span class="status-pill ${evalRes.key}">
+                ${evalRes.key !== 'none' ? '<span class="dot"></span>' : ''}
+                ${escapeHtml(evalRes.label)}
+              </span>
+              <div class="doc-btn-group">
+                <button
+                  type="button"
+                  class="btn-outline-sm"
+                  onclick="triggerUpload(${idx})"
+                  ${readOnly ? 'disabled title="Super Admin only"' : ''}
+                >
+                  <span data-icon="upload"></span>
+                  <span>${uploadLabel}</span>
+                </button>
+                ${!doc.core ? `
+                  <button
+                    type="button"
+                    class="btn-danger-sm"
+                    onclick="removeComplianceDoc(${idx})"
+                    ${readOnly ? 'disabled title="Super Admin only"' : ''}
+                    title="Remove document requirement"
+                  >Remove</button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (badge) {
+        if (attentionCount > 0) {
+          badge.textContent = String(attentionCount);
+          badge.style.display = 'inline-flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+
+      if (window.renderIcons) window.renderIcons();
+    }
+
     const fileInput = document.getElementById('hiddenFileInput');
 
-    function triggerUpload(btn) {
-      activeDocRow = btn.closest('.doc-row');
+    function triggerUpload(docIndex) {
+      if (isShiftAttendant()) return;
+      activeUploadDocIndex = docIndex;
       fileInput.value = '';
       fileInput.click();
     }
 
     fileInput.addEventListener('change', async function () {
-      if (this.files && this.files[0] && activeDocRow) {
-        const fileName = this.files[0].name;
-        const currentExpiry = activeDocRow.querySelector('.expiry-date').textContent;
-        const docTitle = activeDocRow.querySelector('.doc-title').textContent;
+      if (!(this.files && this.files[0]) || activeUploadDocIndex < 0 || !docsList[activeUploadDocIndex]) return;
 
-        const result = await window.peForm({
-          title: `Upload ${docTitle}`,
-          subtitle: `Selected file: ${fileName}`,
-          confirmText: 'Stage Upload',
-          fields: [
-            {
-              name: 'expiry',
-              label: 'Document Expiry Date',
-              value: currentExpiry !== '-' ? currentExpiry : 'December 31, 2026',
-              placeholder: 'e.g., December 31, 2026'
-            }
-          ]
-        });
-        if (!result) return;
+      const fileObj = this.files[0];
+      const doc = docsList[activeUploadDocIndex];
 
-        activeDocRow.querySelector('.doc-file').textContent = fileName;
-        activeDocRow.querySelector('.expiry-date').textContent = result.expiry || 'Uploaded';
-        activeDocRow.dataset.status = 'valid';
-
-        const pill = activeDocRow.querySelector('.status-pill');
-        pill.className = 'status-pill valid';
-        pill.innerHTML = '<span class="dot"></span> Valid';
-
-        showStatusMessage('Document "' + fileName + '" staged. Click Save Changes to sync to Firebase.');
-        if (window.pushNotification) {
-          window.pushNotification('Document Uploaded', fileName + ' uploaded for ' + docTitle + '.');
+      // File size safeguard (max 10 MB reference metadata)
+      if (fileObj.size > 10 * 1024 * 1024) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'File Too Large',
+            subtitle: 'Select a permit document under 10 MB (PDF, PNG, or JPG).',
+            confirmText: 'OK',
+            showCancel: false
+          });
         }
+        return;
       }
+
+      const result = await window.peForm({
+        title: `Upload ${doc.title}`,
+        subtitle: `Selected file: ${fileObj.name}`,
+        confirmText: 'Stage Upload',
+        fields: [
+          {
+            name: 'expiry',
+            label: 'Document Expiry Date',
+            type: 'date',
+            value: toIsoDateValue(doc.expiry),
+            required: true
+          }
+        ]
+      });
+      if (!result) return;
+
+      doc.file = fileObj.name;
+      doc.expiry = result.expiry || '-';
+      doc.status = evaluateDocStatus(doc).key;
+
+      renderDocsList();
+      markDirty(`Document "${fileObj.name}" staged. Click Save Changes to sync to Firebase.`);
     });
 
     async function addComplianceDoc() {
+      if (isShiftAttendant()) return;
       const result = await window.peForm({
         title: 'Add Compliance Document',
         subtitle: 'Create a new permit or certificate requirement to track.',
         confirmText: 'Add Document',
         fields: [
           { name: 'docName', label: 'Document / Permit Name', placeholder: 'e.g., Sanitary Permit', required: true },
-          { name: 'expiry', label: 'Expiry Date (Optional)', value: '-', placeholder: 'e.g., December 31, 2026' }
+          { name: 'expiry', label: 'Target Expiry Date (Optional)', type: 'date', value: '' }
         ]
       });
       if (!result) return;
 
-      appendDocRow({
-        title: result.docName,
+      const cleanTitle = result.docName.trim();
+      const dup = docsList.some(d => d.title.toLowerCase() === cleanTitle.toLowerCase());
+      if (dup) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Duplicate Document',
+            subtitle: `"${cleanTitle}" is already listed in Compliance Documents.`,
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      docsList.push({
+        title: cleanTitle,
         file: 'No document uploaded',
         expiry: result.expiry || '-',
-        status: 'none'
+        status: 'none',
+        core: false
       });
 
-      showStatusMessage('Added "' + result.docName + '". Click Save Changes to sync to Firebase.');
+      renderDocsList();
+      markDirty(`Added "${cleanTitle}". Click Save Changes to sync to Firebase.`);
     }
 
-    function appendDocRow(doc) {
-      const docList = document.getElementById('complianceDocList');
-      const isValid = doc.status === 'valid';
-      const row = document.createElement('div');
-      row.className = 'doc-row';
-      row.dataset.status = doc.status || 'none';
-      row.innerHTML = `
-        <div class="doc-info">
-          <div class="doc-icon" data-icon="file"></div>
-          <div>
-            <div class="doc-title">${doc.title}</div>
-            <div class="doc-file">${doc.file}</div>
-          </div>
-        </div>
-        <div class="doc-expiry">
-          <span class="expiry-label">EXPIRY DATE</span>
-          <span class="expiry-date">${doc.expiry}</span>
-        </div>
-        <div class="doc-actions">
-          <span class="status-pill ${isValid ? 'valid' : 'exp-none'}">${isValid ? '<span class="dot"></span> Valid' : 'Not Uploaded'}</span>
-          <button type="button" class="btn-outline-sm" onclick="triggerUpload(this)" style="display: inline-flex; align-items: center; gap: 6px;">
-            <span data-icon="upload"></span> Upload
-          </button>
-        </div>
-      `;
-      docList.appendChild(row);
-      if (window.renderIcons) window.renderIcons();
+    async function removeComplianceDoc(idx) {
+      if (isShiftAttendant()) return;
+      const doc = docsList[idx];
+      if (!doc || doc.core) return;
+
+      const ok = typeof window.peConfirm === 'function'
+        ? await window.peConfirm(
+            'Remove Compliance Document',
+            `Remove "${doc.title}" from the compliance checklist?`,
+            { confirmText: 'Remove', danger: true }
+          )
+        : true;
+      if (!ok) return;
+
+      docsList.splice(idx, 1);
+      renderDocsList();
+      markDirty(`Removed "${doc.title}". Click Save Changes to sync to Firebase.`);
+    }
+
+    // =========================================================
+    // Users & Roles Management
+    // =========================================================
+    function getRoleBadgeClass(role) {
+      const r = String(role || '').toLowerCase();
+      if (r.includes('admin')) return 'role-admin';
+      if (r.includes('attendant') || r.includes('operator')) return 'role-operator';
+      return 'role-cashier';
+    }
+
+    function countActiveAdmins(excludeIndex = -1) {
+      return usersList.filter((u, i) => {
+        if (i === excludeIndex) return false;
+        const isActive = (u.status || 'Active') === 'Active';
+        const isAdmin = String(u.role || '').toLowerCase().includes('admin');
+        return isActive && isAdmin;
+      }).length;
     }
 
     function renderUsersTable() {
       const tbody = document.getElementById('usersTableBody');
+      const countBadge = document.getElementById('usersCountBadge');
+      const readOnly = isShiftAttendant();
+
+      if (countBadge) countBadge.textContent = String(usersList.length);
+
       if (!usersList || usersList.length === 0) {
         tbody.innerHTML = `
-          <tr id="emptyUsersRow">
-            <td colspan="5" class="text-muted" style="text-align: center; padding: 28px;">
-              No users registered yet.
+          <tr class="empty-row">
+            <td colspan="6" class="empty-cell">
+              No staff accounts added yet. Click "+ Add User" to register a dashboard operator.
             </td>
           </tr>
         `;
         return;
       }
 
-      tbody.innerHTML = usersList.map(u => {
-        const initials = u.name.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
-        let roleClass = 'role-operator';
-        if (u.role.toLowerCase() === 'admin') roleClass = 'role-admin';
-        if (u.role.toLowerCase() === 'cashier') roleClass = 'role-cashier';
+      tbody.innerHTML = usersList.map((u, idx) => {
+        const cleanName = String(u.name || 'User').trim();
+        const initials = cleanName
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(p => p[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2) || 'US';
+
+        const roleLabel = u.role || 'Shift Attendant';
+        const roleClass = getRoleBadgeClass(roleLabel);
+        const isActive = (u.status || 'Active') === 'Active';
+        const avatarTone = roleClass === 'role-admin' ? 'bg-blue-soft' : (roleClass === 'role-operator' ? 'bg-purple-soft' : 'bg-amber-soft');
 
         return `
           <tr>
-            <td>
+            <td data-label="User">
               <div class="user-cell">
-                <span class="user-initials bg-blue-soft">${initials}</span>
-                <span class="user-name">${u.name}</span>
+                <span class="user-initials ${avatarTone}">${escapeHtml(initials)}</span>
+                <span class="user-name">${escapeHtml(cleanName)}</span>
               </div>
             </td>
-            <td class="text-muted">${u.email}</td>
-            <td><span class="role-badge ${roleClass}">${u.role}</span></td>
-            <td><span class="active-indicator"><span class="dot"></span> Active</span></td>
-            <td class="text-muted">${u.lastActive || 'Active'}</td>
+            <td data-label="Email" class="text-muted">${escapeHtml(u.email || '-')}</td>
+            <td data-label="Role"><span class="role-badge ${roleClass}">${escapeHtml(roleLabel)}</span></td>
+            <td data-label="Status">
+              <button
+                type="button"
+                class="user-status-btn ${isActive ? 'active' : 'suspended'}"
+                onclick="toggleUserStatus(${idx})"
+                ${readOnly ? 'disabled title="Super Admin only"' : 'title="Click to toggle status"'}
+              >
+                <span class="dot"></span>
+                <span>${isActive ? 'Active' : 'Suspended'}</span>
+              </button>
+            </td>
+            <td data-label="Last Active" class="text-muted mono-num">${escapeHtml(u.lastActive || 'Active')}</td>
+            <td class="cell-actions">
+              <div class="row-actions">
+                <button type="button" class="btn-outline-sm" onclick="editUser(${idx})" ${readOnly ? 'disabled' : ''}>Edit</button>
+                <button type="button" class="btn-danger-sm" onclick="removeUser(${idx})" ${readOnly ? 'disabled' : ''}>Remove</button>
+              </div>
+            </td>
           </tr>
         `;
       }).join('');
     }
 
     async function addNewUser() {
+      if (isShiftAttendant()) return;
       const result = await window.peForm({
         title: 'Add Dashboard User',
-        subtitle: 'Register a staff member and assign their operational role.',
+        subtitle: 'Register a staff member and assign their operational permission level.',
         confirmText: 'Add User',
         fields: [
           { name: 'name', label: 'Full Name', placeholder: 'e.g., Juan Dela Cruz', required: true },
-          { name: 'email', label: 'Email Address', type: 'email', placeholder: 'e.g., operator@parkeasy.ph', required: true },
+          { name: 'email', label: 'Email Address', type: 'email', placeholder: 'e.g., attendant@parkeasy.ph', required: true },
           {
             name: 'role',
             label: 'Role',
             type: 'select',
-            value: 'Operator',
-            options: ['Operator', 'Admin', 'Cashier']
+            value: 'Shift Attendant',
+            options: ['Super Admin', 'Shift Attendant']
           }
         ]
       });
       if (!result) return;
 
+      const emailLower = result.email.trim().toLowerCase();
+      if (usersList.some(u => String(u.email || '').trim().toLowerCase() === emailLower)) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Duplicate Email Address',
+            subtitle: `A staff account with "${emailLower}" already exists.`,
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
       usersList.push({
-        name: result.name,
-        email: result.email,
+        name: result.name.trim(),
+        email: emailLower,
         role: result.role,
+        status: 'Active',
         lastActive: 'Just now'
       });
 
       renderUsersTable();
-      showStatusMessage('User "' + result.name + '" staged. Click Save Changes to sync to Firebase.');
+      markDirty(`User "${result.name.trim()}" staged. Click Save Changes to sync to Firebase.`);
     }
 
-    function saveChanges() {
-      const general = {
-        lotName: document.getElementById('lotName').value.trim(),
-        contactNum: document.getElementById('contactNum').value.trim(),
-        address: document.getElementById('address').value.trim(),
-        openTime: document.getElementById('openTime').value,
-        closeTime: document.getElementById('closeTime').value,
-        numFloors: document.getElementById('numFloors').value,
-        currency: document.getElementById('currency').value
+    async function editUser(idx) {
+      if (isShiftAttendant()) return;
+      const user = usersList[idx];
+      if (!user) return;
+
+      const currentRole = String(user.role || '').toLowerCase().includes('admin') ? 'Super Admin' : 'Shift Attendant';
+
+      const result = await window.peForm({
+        title: `Edit Staff Account`,
+        subtitle: `Update role or details for ${user.name}.`,
+        confirmText: 'Update User',
+        fields: [
+          { name: 'name', label: 'Full Name', value: user.name || '', required: true },
+          { name: 'email', label: 'Email Address', type: 'email', value: user.email || '', required: true },
+          {
+            name: 'role',
+            label: 'Role',
+            type: 'select',
+            value: currentRole,
+            options: ['Super Admin', 'Shift Attendant']
+          }
+        ]
+      });
+      if (!result) return;
+
+      const emailLower = result.email.trim().toLowerCase();
+      const dup = usersList.some((u, i) => i !== idx && String(u.email || '').trim().toLowerCase() === emailLower);
+      if (dup) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Duplicate Email Address',
+            subtitle: `Another staff account already uses "${emailLower}".`,
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      // Safeguard: prevent demoting the last active Super Admin if other staff exist
+      const wasAdmin = String(user.role || '').toLowerCase().includes('admin');
+      const nowAdmin = result.role === 'Super Admin';
+      if (wasAdmin && !nowAdmin && countActiveAdmins(idx) === 0 && usersList.length > 1) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Super Admin Required',
+            subtitle: 'At least one active Super Admin must remain in the registry to prevent account lockout.',
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      usersList[idx] = {
+        ...user,
+        name: result.name.trim(),
+        email: emailLower,
+        role: result.role
       };
 
-      const docs = Array.from(document.querySelectorAll('#complianceDocList .doc-row')).map(row => ({
-        title: row.querySelector('.doc-title').textContent,
-        file: row.querySelector('.doc-file').textContent,
-        expiry: row.querySelector('.expiry-date').textContent,
-        status: row.dataset.status || 'none'
+      renderUsersTable();
+      markDirty(`Updated "${result.name.trim()}". Click Save Changes to sync to Firebase.`);
+    }
+
+    async function toggleUserStatus(idx) {
+      if (isShiftAttendant()) return;
+      const user = usersList[idx];
+      if (!user) return;
+
+      const currentlyActive = (user.status || 'Active') === 'Active';
+      const isAdmin = String(user.role || '').toLowerCase().includes('admin');
+
+      if (currentlyActive && isAdmin && countActiveAdmins(idx) === 0 && usersList.length > 1) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Cannot Suspend Last Super Admin',
+            subtitle: 'Keep at least one active Super Admin before suspending this account.',
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      user.status = currentlyActive ? 'Suspended' : 'Active';
+      renderUsersTable();
+      markDirty(`${user.name} marked ${user.status}. Click Save Changes to sync.`);
+    }
+
+    async function removeUser(idx) {
+      if (isShiftAttendant()) return;
+      const user = usersList[idx];
+      if (!user) return;
+
+      const isAdmin = String(user.role || '').toLowerCase().includes('admin');
+      if (isAdmin && countActiveAdmins(idx) === 0 && usersList.length > 1) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Cannot Remove Last Super Admin',
+            subtitle: 'Assign another Super Admin first before removing this account.',
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      const ok = typeof window.peConfirm === 'function'
+        ? await window.peConfirm(
+            'Remove Staff Account',
+            `Remove ${user.name} (${user.email}) from the Users & Roles list?`,
+            { confirmText: 'Remove User', danger: true }
+          )
+        : true;
+      if (!ok) return;
+
+      usersList.splice(idx, 1);
+      renderUsersTable();
+      markDirty(`Removed "${user.name}". Click Save Changes to sync to Firebase.`);
+    }
+
+    // =========================================================
+    // Populate Form & Save / Discard Safeguards
+    // =========================================================
+    function applySnapshotToUI(snap) {
+      const g = snap.general || {};
+      document.getElementById('lotName').value = g.lotName || '';
+      document.getElementById('contactNum').value = g.contactNum || '';
+      document.getElementById('address').value = g.address || '';
+      document.getElementById('openTime').value = g.openTime || '';
+      document.getElementById('closeTime').value = g.closeTime || '';
+      document.getElementById('numFloors').value = g.numFloors || '1';
+      document.getElementById('currency').value = g.currency || 'PHP';
+
+      docsList = Array.isArray(snap.docs) && snap.docs.length > 0
+        ? deepClone(snap.docs)
+        : DEFAULT_DOCS.map(d => ({ ...d }));
+
+      usersList = Array.isArray(snap.users) ? deepClone(snap.users) : [];
+
+      const n = snap.notifications || {};
+      document.getElementById('notifGateFailure').checked = Boolean(n.gateFailure);
+      document.getElementById('notifDeviceOffline').checked = Boolean(n.deviceOffline);
+      document.getElementById('notifLotFull').checked = Boolean(n.lotFull);
+      document.getElementById('notifLowBalance').checked = Boolean(n.lowBalance);
+
+      renderDocsList();
+      renderUsersTable();
+      hasUnsavedChanges = false;
+      syncConfirmBarState();
+    }
+
+    async function saveChanges() {
+      if (isShiftAttendant() || !hasUnsavedChanges) return;
+
+      const lotName = document.getElementById('lotName').value.trim();
+      const contactNum = document.getElementById('contactNum').value.trim();
+      const address = document.getElementById('address').value.trim();
+      const openTime = document.getElementById('openTime').value;
+      const closeTime = document.getElementById('closeTime').value;
+      const numFloorsNum = parseInt(document.getElementById('numFloors').value, 10);
+      const currency = document.getElementById('currency').value;
+
+      if (!lotName) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Facility Name Required',
+            subtitle: 'Enter a Parking Lot Name under the General tab before saving.',
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      if (!Number.isFinite(numFloorsNum) || numFloorsNum < 1 || numFloorsNum > 20) {
+        if (window.peForm) {
+          await window.peForm({
+            title: 'Invalid Floor Count',
+            subtitle: 'Number of floors must be between 1 and 20.',
+            confirmText: 'OK',
+            showCancel: false
+          });
+        }
+        return;
+      }
+
+      const normalizedDocs = docsList.map(d => ({
+        title: d.title,
+        file: d.file || 'No document uploaded',
+        expiry: d.expiry || '-',
+        status: evaluateDocStatus(d).key,
+        core: Boolean(d.core)
       }));
 
-      const notifications = {
-        gateFailure: document.getElementById('notifGateFailure').checked,
-        deviceOffline: document.getElementById('notifDeviceOffline').checked,
-        lotFull: document.getElementById('notifLotFull').checked
+      const payload = {
+        general: {
+          lotName,
+          contactNum,
+          address,
+          openTime,
+          closeTime,
+          numFloors: String(numFloorsNum),
+          currency
+        },
+        docs: normalizedDocs,
+        users: deepClone(usersList),
+        notifications: {
+          gateFailure: document.getElementById('notifGateFailure').checked,
+          deviceOffline: document.getElementById('notifDeviceOffline').checked,
+          lotFull: document.getElementById('notifLotFull').checked,
+          lowBalance: document.getElementById('notifLowBalance').checked
+        }
       };
 
-      window.dbSet('settings', {
-        general,
-        docs,
-        users: usersList,
-        notifications
-      });
+      const saveBtn = document.getElementById('saveChangesBtn');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+      }
 
-      document.querySelectorAll('#generalForm input, #generalForm select').forEach(el => {
-        el.dataset.default = el.value;
-      });
-      document.querySelectorAll('.notify-list input[type="checkbox"]').forEach(chk => {
-        chk.dataset.default = chk.checked ? 'true' : 'false';
-      });
-
-      showStatusMessage('All changes saved to Firebase Realtime Database.', true);
-      if (window.pushNotification) {
-        window.pushNotification('Settings Saved', 'Facility compliance and configuration settings were synced to the cloud.');
+      try {
+        await window.dbSet('settings', payload);
+        savedSnapshot = deepClone(payload);
+        docsList = deepClone(normalizedDocs);
+        hasUnsavedChanges = false;
+        renderDocsList();
+        showStatusMessage('All changes saved to Firebase Realtime Database.', 'success');
+        if (window.pushNotification) {
+          window.pushNotification(
+            'Settings Saved',
+            'Facility compliance and configuration settings were synced to Firebase.',
+            'comply&Setting.html',
+            'Settings'
+          );
+        }
+      } catch (err) {
+        console.error('Failed to save settings:', err);
+        showStatusMessage('Could not save settings. Check your network and try again.', 'error');
+      } finally {
+        if (saveBtn) saveBtn.textContent = 'Save Changes';
+        syncConfirmBarState();
       }
     }
 
     function resetChanges() {
-      document.querySelectorAll('#generalForm input, #generalForm select').forEach(el => {
-        if (el.dataset.default !== undefined) {
-          el.value = el.dataset.default;
-        }
-      });
-      document.querySelectorAll('.notify-list input[type="checkbox"]').forEach(chk => {
-        chk.checked = chk.dataset.default === 'true';
-      });
-      showStatusMessage('Unsaved changes were discarded.');
+      if (isShiftAttendant() || !hasUnsavedChanges) return;
+      applySnapshotToUI(savedSnapshot);
+      showStatusMessage('Unsaved changes were discarded.', 'muted');
     }
 
-    function showStatusMessage(msg, isSuccess = false) {
-      const statusEl = document.getElementById('saveStatusText');
-      statusEl.textContent = msg;
-      statusEl.style.color = isSuccess ? '#15803d' : '#64748b';
-      statusEl.style.fontWeight = isSuccess ? '600' : '400';
-    }
-
-    // Load saved facility settings from Firebase /settings
-    window.dbListen('settings', (data) => {
-      if (!data) return;
-
-      if (data.general) {
-        const g = data.general;
-        const fields = ['lotName', 'contactNum', 'address', 'openTime', 'closeTime', 'numFloors', 'currency'];
-        fields.forEach(id => {
-          const el = document.getElementById(id);
-          if (el && g[id] !== undefined) {
-            el.value = g[id];
-            el.dataset.default = g[id];
-          }
-        });
-      }
-
-      if (Array.isArray(data.docs) && data.docs.length > 0) {
-        const docList = document.getElementById('complianceDocList');
-        docList.innerHTML = '';
-        data.docs.forEach(d => appendDocRow(d));
-      }
-
-      if (Array.isArray(data.users)) {
-        usersList = data.users;
-        renderUsersTable();
-      }
-
-      if (data.notifications) {
-        const n = data.notifications;
-        const map = {
-          notifGateFailure: Boolean(n.gateFailure),
-          notifDeviceOffline: Boolean(n.deviceOffline),
-          notifLotFull: Boolean(n.lotFull)
-        };
-        Object.entries(map).forEach(([id, val]) => {
-          const el = document.getElementById(id);
-          if (el) {
-            el.checked = val;
-            el.dataset.default = val ? 'true' : 'false';
-          }
-        });
+    // Warn before leaving page with unsaved settings changes
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedChanges && !isShiftAttendant()) {
+        e.preventDefault();
+        e.returnValue = '';
       }
     });
+
+    // Load saved facility settings from Firebase /settings
+    if (typeof window.dbListen === 'function') {
+      window.dbListen('settings', (data) => {
+        if (!data) {
+          if (!initialLoaded) {
+            initialLoaded = true;
+            applySnapshotToUI(savedSnapshot);
+            applyRoleLock();
+          }
+          return;
+        }
+
+        const incoming = {
+          general: {
+            ...savedSnapshot.general,
+            ...(data.general || {})
+          },
+          docs: Array.isArray(data.docs) && data.docs.length > 0
+            ? data.docs.map((d, idx) => ({
+                title: d.title || `Document ${idx + 1}`,
+                file: d.file || 'No document uploaded',
+                expiry: d.expiry || '-',
+                status: d.status || 'none',
+                core: d.core !== undefined ? Boolean(d.core) : DEFAULT_DOCS.some(def => def.title === d.title)
+              }))
+            : DEFAULT_DOCS.map(d => ({ ...d })),
+          users: Array.isArray(data.users) ? data.users : [],
+          notifications: {
+            ...savedSnapshot.notifications,
+            ...(data.notifications || {})
+          }
+        };
+
+        savedSnapshot = deepClone(incoming);
+
+        // Do not overwrite user's active edits if they have unsaved changes staged
+        if (!initialLoaded || !hasUnsavedChanges) {
+          initialLoaded = true;
+          applySnapshotToUI(savedSnapshot);
+        }
+        applyRoleLock();
+      });
+    }
+
+    // Initial render before Firebase returns
+    applySnapshotToUI(savedSnapshot);
+    applyRoleLock();
   </script>
 </body>
 </html>
