@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Billing &amp; Pricing</title>
+  <title>Park Easy - Billing &amp; Pricing</title>
   <link rel="stylesheet" href="global.css">
   <link rel="stylesheet" href="bill&Pricing.css">
 </head>
@@ -40,50 +40,182 @@
     <!-- Header Row -->
     <div class="section-header">
       <div>
-        <h2>Revenue at a glance</h2>
-        <p>Manage parking rates and stay on top of every payment.</p>
+        <h2>Revenue &amp; Pricing Control</h2>
+        <p>Track revenue analytics, adjust parking tariffs and reservation surcharges, and settle RFID tickets.</p>
       </div>
       <div class="date-filter">
-        <select id="periodFilter" onchange="updateKPIs()">
+        <span>Reporting Period:</span>
+        <select id="periodFilter" onchange="refreshBillingView()">
           <option value="today">Today</option>
           <option value="yesterday">Yesterday</option>
-          <option value="week">This Week</option>
+          <option value="week" selected>Last 7 Days</option>
+          <option value="month">This Month</option>
+          <option value="all">All Time</option>
         </select>
       </div>
     </div>
 
     <!-- 4 KPI Cards -->
-    <div class="kpi-grid">
+    <section class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">Today's Revenue</div>
-        <div class="kpi-value" id="kpiToday">&#8369;0</div>
-        <div class="kpi-sub text-green" id="kpiTodaySub">Synced live with Firebase</div>
+        <div class="kpi-top">
+          <div class="kpi-label" id="kpiPeriodLabel">Period Revenue</div>
+          <span class="kpi-tag tag-blue" id="kpiPeriodTag">Last 7 Days</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiToday">&#8369;0</div>
+        <div class="kpi-sub text-green" id="kpiTodaySub">0 settled tickets</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">Monthly Revenue</div>
-        <div class="kpi-value" id="kpiMonth">&#8369;0</div>
-        <div class="kpi-sub text-green" id="kpiMonthSub">Current month total</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Monthly Revenue</div>
+          <span class="kpi-tag tag-green" id="kpiMonthTag">This Month</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiMonth">&#8369;0</div>
+        <div class="kpi-sub text-muted" id="kpiMonthSub">Current month collected</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">Transactions</div>
-        <div class="kpi-value" id="kpiTx">0</div>
-        <div class="kpi-sub text-muted" id="kpiTxSub">0 paid transactions</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Logged Tickets</div>
+          <span class="kpi-tag" id="kpiAvgTag">Avg &#8369;0</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiTx">0</div>
+        <div class="kpi-sub text-muted" id="kpiTxSub">0 paid &bull; 0 unpaid</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">Pending</div>
-        <div class="kpi-value" id="kpiPending">&#8369;0</div>
-        <div class="kpi-sub text-orange" id="kpiPendingSub">0 unpaid transactions</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Pending / Unpaid</div>
+          <span class="kpi-tag tag-amber" id="kpiCollectTag">0% Collected</span>
+        </div>
+        <div class="kpi-value mono-num text-amber" id="kpiPending">&#8369;0</div>
+        <div class="kpi-sub text-orange" id="kpiPendingSub">0 unpaid tickets</div>
       </div>
-    </div>
+    </section>
 
-    <!-- Parking Rates Card -->
+    <!-- Bigger, More Detailed Graphical Summary Workspace -->
+    <section class="analytics-grid">
+      <!-- Left: Large Interactive Multi-Mode Chart -->
+      <div class="card analytics-chart-card">
+        <div class="card-header chart-card-head">
+          <div>
+            <h3>Detailed Revenue &amp; Traffic Summary</h3>
+            <span class="currency-note" id="billChartSubtitle">Collected vs pending revenue (&#8369;) across the last 7 days</span>
+          </div>
+          <div class="chart-mode-tabs" role="tablist" aria-label="Chart view mode">
+            <button type="button" class="chart-mode-btn active" data-mode="revenue" onclick="setChartMode('revenue')">Revenue (&#8369;)</button>
+            <button type="button" class="chart-mode-btn" data-mode="vehicles" onclick="setChartMode('vehicles')">Vehicle Mix</button>
+            <button type="button" class="chart-mode-btn" data-mode="hours" onclick="setChartMode('hours')">Peak Hours</button>
+          </div>
+        </div>
+
+        <div class="bill-chart-wrapper" id="billChartBox">
+          <svg class="bill-chart-svg" id="billChartSvg" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="billBarBlue" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.72"/>
+              </linearGradient>
+              <linearGradient id="billBarAmber" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#b45309" stop-opacity="0.72"/>
+              </linearGradient>
+              <linearGradient id="billBarGreen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#22c55e" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#15803d" stop-opacity="0.72"/>
+              </linearGradient>
+              <linearGradient id="billAreaGlow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
+
+            <g id="billGridGroup"></g>
+            <rect id="billHoverBand" class="chart-hover-band" x="0" y="24" width="0" height="238" style="display:none;"/>
+            <path id="billTrendArea" d="" fill="url(#billAreaGlow)"/>
+            <g id="billBarsGroup"></g>
+            <path id="billTrendLine" d="" fill="none" stroke="#93c5fd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <g id="billDotsGroup"></g>
+            <g id="billXAxisGroup"></g>
+          </svg>
+
+          <div class="bill-chart-tooltip" id="billChartTooltip" style="display: none;">
+            <strong id="btTitle">--</strong>
+            <div class="bt-rows" id="btRows"></div>
+          </div>
+        </div>
+
+        <div class="bill-chart-footer">
+          <div class="bill-legend" id="billChartLegend"></div>
+          <div class="bill-mini-metrics">
+            <span>Peak: <strong class="mono-num" id="btPeakStat">--</strong></span>
+            <span>Avg / Ticket: <strong class="mono-num" id="btAvgStat">&#8369;0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Interactive Donut / Pie Chart + Collection Health -->
+      <div class="card analytics-side-card">
+        <div class="card-header donut-card-head">
+          <div>
+            <h3>Share Breakdown</h3>
+            <span class="currency-note" id="breakdownPeriodNote">Selected period mix</span>
+          </div>
+          <div class="donut-mode-tabs" role="tablist" aria-label="Donut chart metric">
+            <button type="button" class="donut-tab-btn active" data-dmode="payment" onclick="setDonutMode('payment')">Payment</button>
+            <button type="button" class="donut-tab-btn" data-dmode="vehicle" onclick="setDonutMode('vehicle')">Vehicle</button>
+            <button type="button" class="donut-tab-btn" data-dmode="tier" onclick="setDonutMode('tier')">Tier</button>
+          </div>
+        </div>
+
+        <div class="donut-stage">
+          <div class="donut-svg-wrap">
+            <svg class="donut-svg" viewBox="0 0 180 180" role="img" aria-label="Revenue distribution donut chart">
+              <circle class="donut-track" cx="90" cy="90" r="64" fill="none" stroke-width="20"></circle>
+              <g id="donutSlicesGroup" transform="rotate(-90 90 90)"></g>
+            </svg>
+            <div class="donut-center">
+              <span class="donut-center-label" id="donutCenterLabel">Gross Total</span>
+              <strong class="donut-center-val mono-num" id="donutCenterVal">&#8369;0</strong>
+              <span class="donut-center-sub" id="donutCenterSub">0 tickets</span>
+            </div>
+          </div>
+
+          <div class="donut-legend" id="donutLegendList"></div>
+        </div>
+
+        <!-- Compact Collection Rate Strip -->
+        <div class="mix-block collection-strip">
+          <div class="mix-head">
+            <span class="mix-title">Collection Rate</span>
+            <span class="mix-total mono-num" id="valCollectRate">0%</span>
+          </div>
+          <div class="mix-bar-track">
+            <div class="mix-bar-seg seg-green" id="barCollectPct" style="width: 0%;"></div>
+          </div>
+          <div class="mix-details">
+            <div class="mix-row">
+              <span class="mix-label">Standard Sessions</span>
+              <span class="mix-val mono-num" id="valStdSessions">0 (&#8369;0)</span>
+            </div>
+            <div class="mix-row">
+              <span class="mix-label">Reservation (+Surcharge)</span>
+              <span class="mix-val mono-num" id="valResSessions">0 (&#8369;0)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Parking Rates & Adjustable Reservation Hike Card -->
     <section class="card">
       <div class="card-header">
-        <h3>Parking Rates</h3>
-        <span class="currency-note">All rates in Philippine Peso (PHP)</span>
+        <div>
+          <h3>Parking Rates &amp; Reservation Policy</h3>
+          <span class="currency-note">All tariffs in Philippine Peso (PHP) &middot; Synced live with Parking Map and Dashboard</span>
+        </div>
+        <span class="role-lock-chip" id="ratesRoleBadge" hidden>Super Admin Only</span>
       </div>
 
       <div class="table-wrapper">
@@ -91,9 +223,8 @@
           <thead>
             <tr>
               <th>Vehicle Type</th>
-              <th>First hour</th>
-              <th>Extra hour</th>
-              <th>Daily max</th>
+              <th>First Hour</th>
+              <th>Extra Hour</th>
               <th>Overnight</th>
               <th>Actions</th>
             </tr>
@@ -103,33 +234,75 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Adjustable Reservation Surcharge Panel -->
+      <div class="surcharge-panel">
+        <div class="surcharge-left">
+          <div class="surcharge-title-row">
+            <h4>Reservation Rate Hike</h4>
+            <span class="surcharge-live-pill mono-num" id="surchargeLiveBadge">+20% Active</span>
+          </div>
+          <p class="surcharge-desc">
+            Automatically added on top of standard rates whenever an attendant reserves a bay on the Parking Map.
+          </p>
+          <div class="surcharge-preview-row" id="surchargePreviewRow">
+            <span>2W Reserved 1st Hr: <strong class="mono-num" id="prevRes2W">&#8369;24.00</strong></span>
+            <span>4W+ Reserved 1st Hr: <strong class="mono-num" id="prevRes4W">&#8369;48.00</strong></span>
+          </div>
+        </div>
+
+        <div class="surcharge-controls">
+          <div class="preset-row" id="surchargePresets">
+            <button type="button" class="preset-btn" data-pct="10" onclick="pickSurchargePreset(10)">+10%</button>
+            <button type="button" class="preset-btn" data-pct="15" onclick="pickSurchargePreset(15)">+15%</button>
+            <button type="button" class="preset-btn active" data-pct="20" onclick="pickSurchargePreset(20)">+20%</button>
+            <button type="button" class="preset-btn" data-pct="25" onclick="pickSurchargePreset(25)">+25%</button>
+            <button type="button" class="preset-btn" data-pct="30" onclick="pickSurchargePreset(30)">+30%</button>
+          </div>
+          <div class="surcharge-input-row">
+            <div class="rate-input-wrap surcharge-input-wrap">
+              <span>+</span>
+              <input type="number" id="surchargeInput" min="0" max="100" step="1" value="20" oninput="previewSurchargeInput()">
+              <span>%</span>
+            </div>
+            <button type="button" class="btn-save" id="saveSurchargeBtn" onclick="saveReservationSurcharge()">Save Surcharge</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Transactions Card -->
     <section class="card">
       <div class="card-header">
-        <h3>Transactions</h3>
-        <span class="date-note" id="currentDateNote">Click a status badge to toggle Paid/Unpaid</span>
+        <div>
+          <h3>Transactions &amp; RFID Ticket Ledger</h3>
+          <span class="date-note" id="currentDateNote">Click Settle on any Unpaid RFID ticket to collect Cash or deduct RFID Wallet</span>
+        </div>
       </div>
 
-      <!-- Toolbar: Search, Status Filter, Add Ticket, Export -->
+      <!-- Toolbar: Search, Status Filter, Method Filter, Add Ticket, Export -->
       <div class="tx-toolbar">
         <div class="search-box">
           <span class="search-icon" data-icon="search"></span>
-          <input type="text" id="searchInput" placeholder="Search ticket or plate number" oninput="filterTransactions()">
+          <input type="text" id="searchInput" placeholder="Search ticket ID, plate, RFID, or driver..." oninput="filterTransactions()">
         </div>
 
         <div class="toolbar-actions">
-          <select id="txDateFilter" class="outline-btn">
+          <select id="txDateFilter" class="outline-btn" onchange="filterTransactions()">
             <option value="all">All Statuses</option>
             <option value="Paid">Paid Only</option>
             <option value="Unpaid">Unpaid Only</option>
           </select>
-          <button class="outline-btn" onclick="addTransactionPrompt()" style="display: inline-flex; align-items: center; gap: 6px;">
+          <select id="txMethodFilter" class="outline-btn" onchange="filterTransactions()">
+            <option value="all">All Methods</option>
+            <option value="Cash">Cash</option>
+            <option value="RFID">RFID Wallet</option>
+          </select>
+          <button type="button" class="outline-btn primary-action-btn" onclick="addTransactionPrompt()">
             + New Ticket
           </button>
-          <button class="outline-btn" onclick="exportCSV()" style="display: inline-flex; align-items: center; gap: 6px;">
-            <span data-icon="download"></span> Export
+          <button type="button" class="outline-btn" onclick="exportCSV()" style="display: inline-flex; align-items: center; gap: 6px;">
+            <span data-icon="download"></span> Export CSV
           </button>
         </div>
       </div>
@@ -140,11 +313,11 @@
           <thead>
             <tr>
               <th>Ticket ID</th>
-              <th>Plate No.</th>
+              <th>Plate &amp; RFID</th>
               <th>Driver</th>
               <th>Vehicle</th>
-              <th>Time In</th>
-              <th>Time Out</th>
+              <th>Time In / Out</th>
+              <th>Method</th>
               <th>Amount</th>
               <th>Status</th>
             </tr>
@@ -175,50 +348,211 @@
 
   <script src="global.js"></script>
   <script>
-    // 1. Parking Rates Data (Synced with /rates in Firebase)
+    const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    // 1. Parking Rates Data (Synced with /rates in Firebase; Daily Max removed)
     const ratesData = [
-      { id: "2w", type: "2 Wheelers", firstHour: "20.00", extraHour: "10.00", dailyMax: "100.00", overnight: "80.00", isEditing: false },
-      { id: "4w", type: "4 Wheelers", firstHour: "40.00", extraHour: "20.00", dailyMax: "200.00", overnight: "150.00", isEditing: false }
+      { id: "2w", type: "2 Wheelers", firstHour: "20.00", extraHour: "10.00", overnight: "80.00", isEditing: false },
+      { id: "4w", type: "4 Wheelers", firstHour: "40.00", extraHour: "20.00", overnight: "150.00", isEditing: false }
     ];
 
-    // 2. Transactions Data (Synced with /transactions in Firebase)
+    let reservationSurchargePct = 20;
+    let driversRegistry = {};
     let transactionsData = [];
-    let currentPage = 1;
-    const rowsPerPage = 5;
     let filteredTransactions = [];
+    let currentPage = 1;
+    const rowsPerPage = 8;
+
+    let chartMode = "revenue";
+    let donutMode = "payment";
+    let activeDonutSlices = [];
+    let activeDonutDefaultCenter = { label: "Gross Total", val: "₱0", sub: "0 tickets" };
+
+    const SVG_W = 760;
+    const CHART_LEFT = 62;
+    const CHART_RIGHT = 736;
+    const CHART_TOP = 24;
+    const CHART_BOTTOM = 262;
+    const CHART_W = CHART_RIGHT - CHART_LEFT;
+    const CHART_H = CHART_BOTTOM - CHART_TOP;
+    const DONUT_R = 64;
+    const DONUT_CIRC = 2 * Math.PI * DONUT_R;
+
+    let activeChartBuckets = [];
+    let activeChartSlotW = 0;
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[c]));
+    }
+
+    function isShiftAttendant() {
+      const role = String(sessionStorage.getItem("parkEasyRole") || "Super Admin").trim().toLowerCase();
+      return role === "shift attendant";
+    }
+
+    function normalizePlate(plate) {
+      return String(plate || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+    }
+
+    function normalizeUid(val) {
+      return String(val || "").replace(/[^0-9A-F]/gi, "").toUpperCase();
+    }
+
+    function isTwoWheeler(val) {
+      return String(val || "").toLowerCase().includes("2");
+    }
+
+    function formatPeso(amount, decimals = 0) {
+      const val = Number(amount) || 0;
+      return "₱" + val.toLocaleString("en-PH", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function toLocalDateKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function startOfLocalDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function formatShortMonthDay(d) {
+      return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function getTxTimeMs(tx) {
+      const ts = Number(tx?.timestamp);
+      if (Number.isFinite(ts) && ts > 0) return ts;
+      const match = String(tx?.id || "").match(/(\d{4})(\d{2})(\d{2})-/);
+      if (match) {
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+      }
+      return 0;
+    }
+
+    function parseTxHour(tx, txDate) {
+      if (tx?.timeIn && String(tx.timeIn).includes(":")) {
+        const h = parseInt(String(tx.timeIn).split(":")[0], 10);
+        if (!isNaN(h) && h >= 0 && h <= 23) return h;
+      }
+      return txDate.getHours();
+    }
+
+    function findDriverForTx(tx) {
+      const rfid = normalizeUid(tx?.rfidUid || tx?.rfid || "");
+      if (rfid) {
+        if (driversRegistry[rfid]) return { uid: rfid, ...driversRegistry[rfid] };
+        for (const [uid, info] of Object.entries(driversRegistry)) {
+          if (info && normalizeUid(uid) === rfid) return { uid, ...info };
+        }
+      }
+      const plate = normalizePlate(tx?.plate);
+      if (plate && plate.length >= 3) {
+        for (const [uid, info] of Object.entries(driversRegistry)) {
+          if (info && normalizePlate(info.plate) === plate) return { uid, ...info };
+        }
+      }
+      return null;
+    }
+
+    function isReservationTx(tx) {
+      if (!tx) return false;
+      if (tx.isReservation) return true;
+      if (Number(tx.surchargePct) > 0) return true;
+      return String(tx.type || "").toLowerCase().includes("reservation");
+    }
+
+    function getTxPaymentMethod(tx) {
+      const raw = String(tx?.paymentMethod || "").trim().toUpperCase();
+      if (raw.includes("RFID") || raw.includes("WALLET")) return "RFID";
+      if (raw.includes("CASH")) return "Cash";
+      return tx?.status === "Paid" ? "Cash" : "Pending";
+    }
+
+    function calculateLiveTxFee(tx) {
+      const is2W = isTwoWheeler(tx?.vehicle);
+      const rate = is2W ? ratesData[0] : ratesData[1];
+      const firstHour = parseFloat(rate.firstHour) || (is2W ? 20 : 40);
+      const extraHour = parseFloat(rate.extraHour) || (is2W ? 10 : 20);
+
+      const startMs = getTxTimeMs(tx);
+      let baseTotal = firstHour;
+      if (startMs > 0) {
+        const elapsedHours = Math.max(0, (Date.now() - startMs) / (1000 * 60 * 60));
+        const billableHours = Math.max(1, Math.ceil(elapsedHours));
+        baseTotal = firstHour + Math.max(0, billableHours - 1) * extraHour;
+      }
+
+      const isRes = isReservationTx(tx);
+      const pct = isRes
+        ? (tx.surchargePct !== undefined && Number.isFinite(Number(tx.surchargePct)) ? Number(tx.surchargePct) : reservationSurchargePct)
+        : 0;
+
+      const calc = pct > 0 ? baseTotal * (1 + pct / 100) : baseTotal;
+      return Math.round(calc * 100) / 100;
+    }
+
+    // =========================================================
+    // 1. Parking Rates & Adjustable Reservation Surcharge
+    // =========================================================
+    function syncRatesRoleLock() {
+      const readOnly = isShiftAttendant();
+      const badge = document.getElementById("ratesRoleBadge");
+      if (badge) badge.hidden = !readOnly;
+
+      const input = document.getElementById("surchargeInput");
+      const saveBtn = document.getElementById("saveSurchargeBtn");
+      if (input) input.disabled = readOnly;
+      if (saveBtn) saveBtn.disabled = readOnly;
+      document.querySelectorAll("#surchargePresets .preset-btn").forEach(btn => {
+        btn.disabled = readOnly;
+      });
+    }
 
     function renderRates() {
       const tbody = document.getElementById("ratesBody");
+      const readOnly = isShiftAttendant();
       tbody.innerHTML = "";
 
       ratesData.forEach((rate, index) => {
         const tr = document.createElement("tr");
 
-        if (rate.isEditing) {
+        if (rate.isEditing && !readOnly) {
           tr.innerHTML = `
-            <td>${rate.type}</td>
-            <td><div class="rate-input-wrap"><span>&#8369;</span><input type="text" id="first-${index}" value="${rate.firstHour}"></div></td>
-            <td><div class="rate-input-wrap"><span>&#8369;</span><input type="text" id="extra-${index}" value="${rate.extraHour}"></div></td>
-            <td><div class="rate-input-wrap"><span>&#8369;</span><input type="text" id="daily-${index}" value="${rate.dailyMax}"></div></td>
-            <td><div class="rate-input-wrap"><span>&#8369;</span><input type="text" id="night-${index}" value="${rate.overnight}"></div></td>
-            <td>
+            <td data-label="Vehicle Type"><strong>${escapeHtml(rate.type)}</strong></td>
+            <td data-label="First Hour"><div class="rate-input-wrap"><span>&#8369;</span><input type="number" min="0" step="1" id="first-${index}" value="${escapeHtml(rate.firstHour)}"></div></td>
+            <td data-label="Extra Hour"><div class="rate-input-wrap"><span>&#8369;</span><input type="number" min="0" step="1" id="extra-${index}" value="${escapeHtml(rate.extraHour)}"></div></td>
+            <td data-label="Overnight"><div class="rate-input-wrap"><span>&#8369;</span><input type="number" min="0" step="1" id="night-${index}" value="${escapeHtml(rate.overnight)}"></div></td>
+            <td data-label="Actions">
               <div class="action-btns">
-                <button class="btn-edit" disabled>Edit</button>
-                <button class="btn-save" onclick="saveRate(${index})">Save</button>
+                <button type="button" class="btn-edit" onclick="cancelEditRate(${index})">Cancel</button>
+                <button type="button" class="btn-save" onclick="saveRate(${index})">Save</button>
               </div>
             </td>
           `;
         } else {
           tr.innerHTML = `
-            <td>${rate.type}</td>
-            <td class="rate-text">&#8369;${rate.firstHour}</td>
-            <td class="rate-text">&#8369;${rate.extraHour}</td>
-            <td class="rate-text">&#8369;${rate.dailyMax}</td>
-            <td class="rate-text">&#8369;${rate.overnight}</td>
-            <td>
+            <td data-label="Vehicle Type"><strong>${escapeHtml(rate.type)}</strong></td>
+            <td data-label="First Hour" class="rate-text mono-num">&#8369;${escapeHtml(rate.firstHour)}</td>
+            <td data-label="Extra Hour" class="rate-text mono-num">&#8369;${escapeHtml(rate.extraHour)}</td>
+            <td data-label="Overnight" class="rate-text mono-num">&#8369;${escapeHtml(rate.overnight)}</td>
+            <td data-label="Actions">
               <div class="action-btns">
-                <button class="btn-edit" onclick="editRate(${index})">Edit</button>
-                <button class="btn-save" disabled>Save</button>
+                <button type="button" class="btn-edit" onclick="editRate(${index})" ${readOnly ? 'disabled title="Super Admin only"' : ''}>Edit</button>
               </div>
             </td>
           `;
@@ -226,23 +560,43 @@
 
         tbody.appendChild(tr);
       });
+
+      syncRatesRoleLock();
+      updateSurchargePreview(parseFloat(document.getElementById("surchargeInput")?.value));
     }
 
     function editRate(index) {
+      if (isShiftAttendant()) return;
       ratesData[index].isEditing = true;
       renderRates();
     }
 
-    function saveRate(index) {
-      const firstVal = parseFloat(document.getElementById(`first-${index}`).value) || 0;
-      const extraVal = parseFloat(document.getElementById(`extra-${index}`).value) || 0;
-      const dailyVal = parseFloat(document.getElementById(`daily-${index}`).value) || 0;
-      const nightVal = parseFloat(document.getElementById(`night-${index}`).value) || 0;
+    function cancelEditRate(index) {
+      ratesData[index].isEditing = false;
+      renderRates();
+    }
+
+    async function saveRate(index) {
+      if (isShiftAttendant()) return;
+      const firstVal = parseFloat(document.getElementById(`first-${index}`).value);
+      const extraVal = parseFloat(document.getElementById(`extra-${index}`).value);
+      const nightVal = parseFloat(document.getElementById(`night-${index}`).value);
+
+      if ([firstVal, extraVal, nightVal].some(v => !Number.isFinite(v) || v < 0)) {
+        if (window.peForm) {
+          await window.peForm({
+            title: "Invalid Rate Value",
+            subtitle: "All parking tariff fields must be valid non-negative peso amounts.",
+            confirmText: "OK",
+            showCancel: false
+          });
+        }
+        return;
+      }
 
       const rate = ratesData[index];
       rate.firstHour = firstVal.toFixed(2);
       rate.extraHour = extraVal.toFixed(2);
-      rate.dailyMax = dailyVal.toFixed(2);
       rate.overnight = nightVal.toFixed(2);
       rate.isEditing = false;
 
@@ -251,69 +605,797 @@
         type: rate.type,
         firstHour: rate.firstHour,
         extraHour: rate.extraHour,
-        dailyMax: rate.dailyMax,
         overnight: rate.overnight
       });
 
       renderRates();
       if (window.pushNotification) {
-        window.pushNotification("Rates Updated", `${rate.type} pricing was saved to Firebase.`);
+        window.pushNotification("Rates Updated", `${rate.type} pricing saved (₱${rate.firstHour} 1st hr).`, "bill&Pricing.html", "Billing");
       }
     }
 
-    // Listen to Firebase /rates
-    window.dbListen("rates", (ratesObj) => {
-      if (!ratesObj) return;
-      ["2w", "4w"].forEach((key, idx) => {
-        if (ratesObj[key] && !ratesData[idx].isEditing) {
-          ratesData[idx].firstHour = ratesObj[key].firstHour || "0.00";
-          ratesData[idx].extraHour = ratesObj[key].extraHour || "0.00";
-          ratesData[idx].dailyMax = ratesObj[key].dailyMax || "0.00";
-          ratesData[idx].overnight = ratesObj[key].overnight || "0.00";
-        }
-      });
-      renderRates();
-    });
+    function updateSurchargePreview(pctVal) {
+      const pct = Number.isFinite(pctVal) && pctVal >= 0 ? pctVal : reservationSurchargePct;
+      const base2W = parseFloat(ratesData[0].firstHour) || 20;
+      const base4W = parseFloat(ratesData[1].firstHour) || 40;
+      const res2W = base2W * (1 + pct / 100);
+      const res4W = base4W * (1 + pct / 100);
 
-    // Listen to Firebase /transactions
-    window.dbListen("transactions", (txObj) => {
-      if (!txObj) {
-        transactionsData = [];
-      } else {
-        transactionsData = Object.values(txObj).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const prev2WEl = document.getElementById("prevRes2W");
+      const prev4WEl = document.getElementById("prevRes4W");
+      const liveBadge = document.getElementById("surchargeLiveBadge");
+
+      if (prev2WEl) prev2WEl.textContent = formatPeso(res2W, 2);
+      if (prev4WEl) prev4WEl.textContent = formatPeso(res4W, 2);
+      if (liveBadge) liveBadge.textContent = `+${reservationSurchargePct}% Active`;
+
+      document.querySelectorAll("#surchargePresets .preset-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.getAttribute("data-pct")) === pct);
+      });
+    }
+
+    function pickSurchargePreset(pct) {
+      if (isShiftAttendant()) return;
+      const input = document.getElementById("surchargeInput");
+      if (input) input.value = pct;
+      updateSurchargePreview(pct);
+    }
+
+    function previewSurchargeInput() {
+      const val = parseFloat(document.getElementById("surchargeInput").value);
+      updateSurchargePreview(val);
+    }
+
+    async function saveReservationSurcharge() {
+      if (isShiftAttendant()) return;
+      const raw = parseFloat(document.getElementById("surchargeInput").value);
+      if (!Number.isFinite(raw) || raw < 0 || raw > 100) {
+        if (window.peForm) {
+          await window.peForm({
+            title: "Invalid Surcharge",
+            subtitle: "Enter a reservation surcharge between 0% and 100%.",
+            confirmText: "OK",
+            showCancel: false
+          });
+        }
+        return;
       }
-      filterTransactions();
+
+      reservationSurchargePct = Math.round(raw * 10) / 10;
+      window.dbUpdate("rates", { reservationSurcharge: reservationSurchargePct });
+      updateSurchargePreview(reservationSurchargePct);
+
+      if (window.pushNotification) {
+        window.pushNotification(
+          "Reservation Surcharge Updated",
+          `Reservation parking rate hike set to +${reservationSurchargePct}%.`,
+          "parkingMap.html",
+          "Parking Map"
+        );
+      }
+    }
+
+    // =========================================================
+    // 2. Period Filtering, KPIs, Interactive Donut & Main Chart
+    // =========================================================
+    function getTransactionsInPeriod(period) {
+      const now = new Date();
+      const todayStart = startOfLocalDay(now).getTime();
+      const msPerDay = 86400000;
+      const yesterdayStart = todayStart - msPerDay;
+      const last7Start = todayStart - 6 * msPerDay;
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+      return transactionsData.filter(tx => {
+        const ts = getTxTimeMs(tx);
+        if (period === "all") return true;
+        if (!ts) return false;
+        if (period === "today") return ts >= todayStart;
+        if (period === "yesterday") return ts >= yesterdayStart && ts < todayStart;
+        if (period === "week") return ts >= last7Start;
+        if (period === "month") return ts >= monthStart;
+        return true;
+      });
+    }
+
+    function refreshBillingView() {
       updateKPIs();
-    });
+      renderDonutPanel();
+      renderBillingChart();
+      filterTransactions();
+    }
 
-      //old code for + New Ticket button
-    /*
+    function updateKPIs() {
+      const period = document.getElementById("periodFilter")?.value || "week";
+      const periodNames = {
+        today: { label: "Today's Revenue", tag: "Today" },
+        yesterday: { label: "Yesterday's Revenue", tag: "Yesterday" },
+        week: { label: "7-Day Revenue", tag: "Last 7 Days" },
+        month: { label: "Monthly Revenue", tag: "This Month" },
+        all: { label: "All-Time Revenue", tag: "All Time" }
+      };
+
+      const meta = periodNames[period] || periodNames.week;
+      document.getElementById("kpiPeriodLabel").textContent = meta.label;
+      document.getElementById("kpiPeriodTag").textContent = meta.tag;
+
+      const periodTxs = getTransactionsInPeriod(period);
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+      let periodPaid = 0;
+      let periodPaidCount = 0;
+      let periodUnpaid = 0;
+      let periodUnpaidCount = 0;
+
+      periodTxs.forEach(tx => {
+        const amt = parseFloat(tx.amount) || 0;
+        if (tx.status === "Paid") {
+          periodPaid += amt;
+          periodPaidCount++;
+        } else {
+          periodUnpaid += amt;
+          periodUnpaidCount++;
+        }
+      });
+
+      let monthPaid = 0;
+      let monthPaidCount = 0;
+      transactionsData.forEach(tx => {
+        if (tx.status !== "Paid") return;
+        const ts = getTxTimeMs(tx);
+        if (ts >= monthStart) {
+          monthPaid += parseFloat(tx.amount) || 0;
+          monthPaidCount++;
+        }
+      });
+
+      const avgTicket = periodPaidCount > 0 ? periodPaid / periodPaidCount : 0;
+      const totalValue = periodPaid + periodUnpaid;
+      const collectRate = totalValue > 0 ? Math.round((periodPaid / totalValue) * 100) : (periodTxs.length > 0 ? 100 : 0);
+
+      document.getElementById("kpiToday").textContent = formatPeso(periodPaid, 0);
+      document.getElementById("kpiTodaySub").textContent = `${periodPaidCount} settled ticket${periodPaidCount === 1 ? "" : "s"}`;
+
+      document.getElementById("kpiMonthTag").textContent = `${MONTH_SHORT[now.getMonth()]} ${now.getFullYear()}`;
+      document.getElementById("kpiMonth").textContent = formatPeso(monthPaid, 0);
+      document.getElementById("kpiMonthSub").textContent = `${monthPaidCount} paid this month`;
+
+      document.getElementById("kpiTx").textContent = String(periodTxs.length);
+      document.getElementById("kpiAvgTag").textContent = `Avg ${formatPeso(avgTicket, 0)}`;
+      document.getElementById("kpiTxSub").textContent = `${periodPaidCount} paid · ${periodUnpaidCount} unpaid`;
+
+      document.getElementById("kpiPending").textContent = formatPeso(periodUnpaid, 0);
+      document.getElementById("kpiCollectTag").textContent = `${collectRate}% Collected`;
+      document.getElementById("kpiPendingSub").textContent = `${periodUnpaidCount} unpaid ticket${periodUnpaidCount === 1 ? "" : "s"}`;
+    }
+
+    // Interactive Donut Chart (3 Modes: Payment, Vehicle, Tier)
+    function setDonutMode(mode) {
+      donutMode = mode;
+      document.querySelectorAll(".donut-tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-dmode") === mode);
+      });
+      renderDonutPanel();
+    }
+
+    function setDonutCenter(label, val, sub) {
+      document.getElementById("donutCenterLabel").textContent = label;
+      document.getElementById("donutCenterVal").textContent = val;
+      document.getElementById("donutCenterSub").textContent = sub;
+    }
+
+    function highlightDonutSlice(index) {
+      document.querySelectorAll("#donutSlicesGroup .donut-slice").forEach(el => {
+        const isHit = Number(el.dataset.idx) === index;
+        el.style.strokeWidth = isHit ? "24" : "20";
+        el.style.opacity = index === -1 || isHit ? "1" : "0.42";
+      });
+      document.querySelectorAll("#donutLegendList .donut-legend-row").forEach(el => {
+        el.classList.toggle("highlighted", Number(el.dataset.idx) === index);
+      });
+
+      if (index >= 0 && activeDonutSlices[index]) {
+        const s = activeDonutSlices[index];
+        setDonutCenter(s.label, formatPeso(s.value, 0), `${s.pct}% · ${s.count} tx`);
+      } else {
+        setDonutCenter(
+          activeDonutDefaultCenter.label,
+          activeDonutDefaultCenter.val,
+          activeDonutDefaultCenter.sub
+        );
+      }
+    }
+
+    function renderDonutPanel() {
+      const period = document.getElementById("periodFilter")?.value || "week";
+      const periodText = document.getElementById("periodFilter")?.selectedOptions[0]?.textContent || "Selected Period";
+      document.getElementById("breakdownPeriodNote").textContent = `${periodText} share (hover slices)`;
+
+      const txs = getTransactionsInPeriod(period);
+
+      let rfidRev = 0, rfidCnt = 0;
+      let cashRev = 0, cashCnt = 0;
+      let unpaidRev = 0, unpaidCnt = 0;
+      let rev4W = 0, cnt4W = 0;
+      let rev2W = 0, cnt2W = 0;
+      let stdRev = 0, stdCnt = 0;
+      let resRev = 0, resCnt = 0;
+      let paidTotal = 0;
+
+      txs.forEach(tx => {
+        const amt = parseFloat(tx.amount) || 0;
+        const isPaid = tx.status === "Paid";
+        const is2W = isTwoWheeler(tx.vehicle);
+        const isRes = isReservationTx(tx);
+        const method = getTxPaymentMethod(tx);
+
+        if (is2W) {
+          cnt2W++;
+          rev2W += amt;
+        } else {
+          cnt4W++;
+          rev4W += amt;
+        }
+
+        if (isRes) {
+          resCnt++;
+          resRev += amt;
+        } else {
+          stdCnt++;
+          stdRev += amt;
+        }
+
+        if (isPaid) {
+          paidTotal += amt;
+          if (method === "RFID") {
+            rfidRev += amt;
+            rfidCnt++;
+          } else {
+            cashRev += amt;
+            cashCnt++;
+          }
+        } else {
+          unpaidRev += amt;
+          unpaidCnt++;
+        }
+      });
+
+      // Update Collection Rate bottom card
+      const grossTotal = paidTotal + unpaidRev;
+      const collectRate = grossTotal > 0 ? Math.round((paidTotal / grossTotal) * 100) : 0;
+      document.getElementById("valCollectRate").textContent = `${collectRate}%`;
+      document.getElementById("barCollectPct").style.width = `${collectRate}%`;
+      document.getElementById("valStdSessions").textContent = `${stdCnt} (${formatPeso(stdRev, 0)})`;
+      document.getElementById("valResSessions").textContent = `${resCnt} (${formatPeso(resRev, 0)})`;
+
+      // Build Donut Slices for active mode
+      let rawSlices = [];
+      let centerTitle = "Gross Total";
+
+      if (donutMode === "payment") {
+        centerTitle = "Total Billed";
+        rawSlices = [
+          { label: "RFID Wallet", value: rfidRev, count: rfidCnt, color: "#3b82f6" },
+          { label: "Cash / Counter", value: cashRev, count: cashCnt, color: "#22c55e" },
+          { label: "Pending / Unpaid", value: unpaidRev, count: unpaidCnt, color: "#f59e0b" }
+        ];
+      } else if (donutMode === "vehicle") {
+        centerTitle = "Vehicle Mix";
+        rawSlices = [
+          { label: "4-Wheelers+", value: rev4W, count: cnt4W, color: "#3b82f6" },
+          { label: "2-Wheeler", value: rev2W, count: cnt2W, color: "#f59e0b" }
+        ];
+      } else {
+        centerTitle = "Rate Tiers";
+        rawSlices = [
+          { label: "Standard Rate", value: stdRev, count: stdCnt, color: "#3b82f6" },
+          { label: "Reserved (+Hike)", value: resRev, count: resCnt, color: "#a855f7" }
+        ];
+      }
+
+      const sliceSum = rawSlices.reduce((acc, s) => acc + s.value, 0);
+      activeDonutSlices = rawSlices.map(s => ({
+        ...s,
+        pct: sliceSum > 0 ? Math.round((s.value / sliceSum) * 100) : 0
+      }));
+
+      activeDonutDefaultCenter = {
+        label: centerTitle,
+        val: formatPeso(sliceSum, 0),
+        sub: `${txs.length} ticket${txs.length === 1 ? "" : "s"}`
+      };
+
+      const slicesGroup = document.getElementById("donutSlicesGroup");
+      let offset = 0;
+      let svgHtml = "";
+
+      if (sliceSum > 0) {
+        activeDonutSlices.forEach((s, idx) => {
+          if (s.value <= 0) return;
+          const frac = s.value / sliceSum;
+          const len = frac * DONUT_CIRC;
+          const gap = frac < 0.999 ? 2.5 : 0;
+          const drawLen = Math.max(2, len - gap);
+          svgHtml += `
+            <circle
+              class="donut-slice"
+              data-idx="${idx}"
+              cx="90"
+              cy="90"
+              r="${DONUT_R}"
+              fill="none"
+              stroke="${s.color}"
+              stroke-width="20"
+              stroke-dasharray="${drawLen.toFixed(2)} ${(DONUT_CIRC - drawLen).toFixed(2)}"
+              stroke-dashoffset="${(-offset).toFixed(2)}"
+            ></circle>
+          `;
+          offset += len;
+        });
+      }
+      slicesGroup.innerHTML = svgHtml;
+
+      const legendEl = document.getElementById("donutLegendList");
+      legendEl.innerHTML = activeDonutSlices.map((s, idx) => `
+        <div class="donut-legend-row" data-idx="${idx}">
+          <span class="donut-legend-left">
+            <span class="mix-dot" style="background:${s.color};"></span>
+            <span>${escapeHtml(s.label)}</span>
+          </span>
+          <span class="donut-legend-right mono-num">
+            <strong>${formatPeso(s.value, 0)}</strong>
+            <span class="donut-pct">${s.pct}%</span>
+          </span>
+        </div>
+      `).join("");
+
+      // Attach hover/tap listeners on both slices and legend rows
+      slicesGroup.querySelectorAll(".donut-slice").forEach(el => {
+        const idx = Number(el.dataset.idx);
+        el.addEventListener("mouseenter", () => highlightDonutSlice(idx));
+        el.addEventListener("mouseleave", () => highlightDonutSlice(-1));
+        el.addEventListener("click", () => highlightDonutSlice(idx));
+      });
+
+      legendEl.querySelectorAll(".donut-legend-row").forEach(el => {
+        const idx = Number(el.dataset.idx);
+        el.addEventListener("mouseenter", () => highlightDonutSlice(idx));
+        el.addEventListener("mouseleave", () => highlightDonutSlice(-1));
+        el.addEventListener("click", () => highlightDonutSlice(idx));
+      });
+
+      highlightDonutSlice(-1);
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.querySelectorAll(".chart-mode-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-mode") === mode);
+      });
+      renderBillingChart();
+    }
+
+    function computeNiceMax(rawMax, isCurrency) {
+      const steps = 4;
+      const floorVal = isCurrency ? 100 : 4;
+      const target = Math.max(rawMax, floorVal);
+      const rough = target / steps;
+      const niceSteps = isCurrency
+        ? [25, 50, 100, 150, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 25000]
+        : [1, 2, 5, 10, 20, 25, 50, 100, 250];
+      const step = niceSteps.find(s => s >= rough) || Math.ceil(rough / 100) * 100;
+      return step * steps;
+    }
+
+    function buildSmoothPath(pts) {
+      if (!pts || pts.length === 0) return "";
+      if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+      let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = Math.min(CHART_BOTTOM, Math.max(CHART_TOP, p1.y + (p2.y - p0.y) / 6));
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = Math.min(CHART_BOTTOM, Math.max(CHART_TOP, p2.y - (p3.y - p1.y) / 6));
+        d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function buildChartBuckets() {
+      const period = document.getElementById("periodFilter")?.value || "week";
+      const txs = getTransactionsInPeriod(period);
+      const now = new Date();
+      const todayStart = startOfLocalDay(now);
+
+      const makeBucket = (label, subLabel, fullTitle) => ({
+        label,
+        subLabel,
+        fullTitle,
+        paid: 0,
+        pending: 0,
+        v4wRev: 0,
+        v2wRev: 0,
+        v4wCount: 0,
+        v2wCount: 0,
+        totalCount: 0
+      });
+
+      const addTxToBucket = (b, tx) => {
+        const amt = parseFloat(tx.amount) || 0;
+        const isPaid = tx.status === "Paid";
+        const is2W = isTwoWheeler(tx.vehicle);
+        b.totalCount++;
+        if (is2W) b.v2wCount++;
+        else b.v4wCount++;
+
+        if (isPaid) {
+          b.paid += amt;
+          if (is2W) b.v2wRev += amt;
+          else b.v4wRev += amt;
+        } else {
+          b.pending += amt;
+        }
+      };
+
+      if (chartMode === "hours" || period === "today" || period === "yesterday") {
+        const labels = ["12AM", "3AM", "6AM", "9AM", "12PM", "3PM", "6PM", "9PM"];
+        const ranges = [
+          "12:00 AM - 2:59 AM", "3:00 AM - 5:59 AM", "6:00 AM - 8:59 AM", "9:00 AM - 11:59 AM",
+          "12:00 PM - 2:59 PM", "3:00 PM - 5:59 PM", "6:00 PM - 8:59 PM", "9:00 PM - 11:59 PM"
+        ];
+        const buckets = labels.map((l, i) => makeBucket(l, "", ranges[i]));
+
+        txs.forEach(tx => {
+          const d = new Date(getTxTimeMs(tx) || Date.now());
+          const idx = Math.min(7, Math.max(0, Math.floor(parseTxHour(tx, d) / 3)));
+          addTxToBucket(buckets[idx], tx);
+        });
+
+        return {
+          buckets,
+          subtitle: chartMode === "hours"
+            ? "Hourly traffic density & revenue distribution (3-hour windows)"
+            : `${chartMode === "revenue" ? "Paid vs pending revenue (₱)" : "4W+ vs 2W logged volume"} by 3-hour window`
+        };
+      }
+
+      if (period === "week") {
+        const buckets = [];
+        const map = {};
+        for (let offset = 6; offset >= 0; offset--) {
+          const d = new Date(todayStart.getTime() - offset * 86400000);
+          const key = toLocalDateKey(d);
+          map[key] = buckets.length;
+          buckets.push(makeBucket(
+            offset === 0 ? "Today" : DAY_SHORT[d.getDay()],
+            formatShortMonthDay(d),
+            `${DAY_SHORT[d.getDay()]}, ${formatShortMonthDay(d)}, ${d.getFullYear()}`
+          ));
+        }
+        txs.forEach(tx => {
+          const idx = map[toLocalDateKey(new Date(getTxTimeMs(tx) || Date.now()))];
+          if (idx !== undefined) addTxToBucket(buckets[idx], tx);
+        });
+        return {
+          buckets,
+          subtitle: `${chartMode === "revenue" ? "Collected vs pending revenue (₱)" : "4W+ vs 2W vehicle mix"} from ${buckets[0].subLabel} to ${buckets[6].subLabel}`
+        };
+      }
+
+      if (period === "month") {
+        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const ranges = [
+          [1, 5], [6, 10], [11, 15], [16, 20], [21, 25], [26, daysInMonth]
+        ];
+        const mShort = MONTH_SHORT[now.getMonth()];
+        const buckets = ranges.map(([s, e]) =>
+          makeBucket(`${mShort} ${s}-${e}`, "", `${mShort} ${s} - ${mShort} ${e}, ${now.getFullYear()}`)
+        );
+        txs.forEach(tx => {
+          const d = new Date(getTxTimeMs(tx) || Date.now());
+          const day = d.getDate();
+          const idx = Math.min(5, Math.floor((day - 1) / 5));
+          addTxToBucket(buckets[idx], tx);
+        });
+        return {
+          buckets,
+          subtitle: `${chartMode === "revenue" ? "Collected vs pending revenue (₱)" : "4W+ vs 2W vehicle mix"} across ${mShort} ${now.getFullYear()}`
+        };
+      }
+
+      let earliestMs = todayStart.getTime() - 6 * 86400000;
+      txs.forEach(tx => {
+        const ts = getTxTimeMs(tx);
+        if (ts > 0 && ts < earliestMs) earliestMs = startOfLocalDay(new Date(ts)).getTime();
+      });
+      const endMs = todayStart.getTime() + 86400000 - 1;
+      const bucketCount = 8;
+      const span = Math.max(86400000, endMs - earliestMs + 1) / bucketCount;
+      const buckets = [];
+      for (let i = 0; i < bucketCount; i++) {
+        const bStart = new Date(earliestMs + i * span);
+        const bEnd = new Date(Math.min(endMs, earliestMs + (i + 1) * span - 1));
+        buckets.push(makeBucket(
+          formatShortMonthDay(bStart),
+          i === bucketCount - 1 ? "Today" : "",
+          `${formatShortMonthDay(bStart)} - ${formatShortMonthDay(bEnd)}, ${bEnd.getFullYear()}`
+        ));
+      }
+      txs.forEach(tx => {
+        const ts = getTxTimeMs(tx) || Date.now();
+        const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((ts - earliestMs) / span)));
+        addTxToBucket(buckets[idx], tx);
+      });
+      return {
+        buckets,
+        subtitle: `${chartMode === "revenue" ? "All-time collected vs pending revenue (₱)" : "All-time vehicle volume mix"} (${formatShortMonthDay(new Date(earliestMs))} - ${formatShortMonthDay(now)})`
+      };
+    }
+
+    function renderBillingChart() {
+      const { buckets, subtitle } = buildChartBuckets();
+      activeChartBuckets = buckets;
+      document.getElementById("billChartSubtitle").textContent = subtitle;
+
+      const isCurrency = chartMode === "revenue";
+      let rawMax = 0;
+      buckets.forEach(b => {
+        if (chartMode === "revenue") rawMax = Math.max(rawMax, b.paid, b.pending);
+        else rawMax = Math.max(rawMax, b.totalCount);
+      });
+      const maxVal = computeNiceMax(rawMax, isCurrency);
+
+      const legendEl = document.getElementById("billChartLegend");
+      if (chartMode === "revenue") {
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span> Paid Revenue</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> Pending / Unpaid</span>
+          <span class="legend-item"><span class="legend-line"></span> Paid Trend</span>
+        `;
+      } else if (chartMode === "vehicles") {
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span> 4-Wheelers+</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> 2-Wheeler</span>
+          <span class="legend-item"><span class="legend-line"></span> Total Volume</span>
+        `;
+      } else {
+        legendEl.innerHTML = `
+          <span class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> Vehicles per 3-Hr Window</span>
+          <span class="legend-item"><span class="legend-line"></span> Traffic Curve</span>
+        `;
+      }
+
+      let peakVal = 0;
+      let peakLbl = "--";
+      let totalPaidSum = 0;
+      let totalTxSum = 0;
+      buckets.forEach(b => {
+        totalPaidSum += b.paid;
+        totalTxSum += b.totalCount;
+        const metricVal = isCurrency ? b.paid : b.totalCount;
+        if (metricVal > peakVal) {
+          peakVal = metricVal;
+          peakLbl = b.label;
+        }
+      });
+
+      document.getElementById("btPeakStat").textContent = peakVal > 0
+        ? (isCurrency ? `${formatPeso(peakVal, 0)} (${peakLbl})` : `${peakVal} tx (${peakLbl})`)
+        : "--";
+      document.getElementById("btAvgStat").textContent = formatPeso(totalTxSum > 0 ? totalPaidSum / totalTxSum : 0, 0);
+
+      const gridGroup = document.getElementById("billGridGroup");
+      let gridHtml = "";
+      for (let i = 0; i <= 4; i++) {
+        const ratio = i / 4;
+        const y = (CHART_BOTTOM - ratio * CHART_H).toFixed(1);
+        const val = Math.round(ratio * maxVal);
+        const lbl = isCurrency ? formatPeso(val, 0) : String(val);
+        gridHtml += `
+          <line x1="${CHART_LEFT}" y1="${y}" x2="${CHART_RIGHT}" y2="${y}" class="${i === 0 ? 'axis-baseline' : 'grid-line'}"/>
+          <text x="${CHART_LEFT - 10}" y="${Number(y) + 4}" class="axis-label-y">${lbl}</text>
+        `;
+      }
+      gridGroup.innerHTML = gridHtml;
+
+      const count = buckets.length;
+      const slotW = CHART_W / Math.max(1, count);
+      activeChartSlotW = slotW;
+
+      let barsHtml = "";
+      let xHtml = "";
+      let dotsHtml = "";
+      const trendPts = [];
+
+      buckets.forEach((b, i) => {
+        const cx = CHART_LEFT + slotW * (i + 0.5);
+
+        if (chartMode === "revenue") {
+          const barW = Math.min(26, Math.max(10, slotW * 0.32));
+          const gap = 4;
+          const hPaid = Math.max(b.paid > 0 ? 3 : 0, (b.paid / maxVal) * CHART_H);
+          const hPend = Math.max(b.pending > 0 ? 3 : 0, (b.pending / maxVal) * CHART_H);
+
+          const xPaid = cx - barW - gap / 2;
+          const xPend = cx + gap / 2;
+          const yPaid = CHART_BOTTOM - hPaid;
+          const yPend = CHART_BOTTOM - hPend;
+
+          if (hPaid > 0) {
+            barsHtml += `<rect x="${xPaid.toFixed(1)}" y="${yPaid.toFixed(1)}" width="${barW.toFixed(1)}" height="${hPaid.toFixed(1)}" rx="4" fill="url(#billBarBlue)"/>`;
+          }
+          if (hPend > 0) {
+            barsHtml += `<rect x="${xPend.toFixed(1)}" y="${yPend.toFixed(1)}" width="${barW.toFixed(1)}" height="${hPend.toFixed(1)}" rx="4" fill="url(#billBarAmber)"/>`;
+          }
+          trendPts.push({ x: cx, y: CHART_BOTTOM - (b.paid / maxVal) * CHART_H });
+        } else if (chartMode === "vehicles") {
+          const barW = Math.min(36, Math.max(14, slotW * 0.44));
+          const h4 = (b.v4wCount / maxVal) * CHART_H;
+          const h2 = (b.v2wCount / maxVal) * CHART_H;
+          const xBar = cx - barW / 2;
+          const y4 = CHART_BOTTOM - h4;
+          const y2 = y4 - h2;
+
+          if (h4 > 0) {
+            barsHtml += `<rect x="${xBar.toFixed(1)}" y="${y4.toFixed(1)}" width="${barW.toFixed(1)}" height="${h4.toFixed(1)}" rx="3" fill="url(#billBarBlue)"/>`;
+          }
+          if (h2 > 0) {
+            barsHtml += `<rect x="${xBar.toFixed(1)}" y="${y2.toFixed(1)}" width="${barW.toFixed(1)}" height="${h2.toFixed(1)}" rx="3" fill="url(#billBarAmber)"/>`;
+          }
+          trendPts.push({ x: cx, y: CHART_BOTTOM - (b.totalCount / maxVal) * CHART_H });
+        } else {
+          const barW = Math.min(34, Math.max(14, slotW * 0.44));
+          const hTot = Math.max(b.totalCount > 0 ? 3 : 0, (b.totalCount / maxVal) * CHART_H);
+          const xBar = cx - barW / 2;
+          const yTot = CHART_BOTTOM - hTot;
+          if (hTot > 0) {
+            barsHtml += `<rect x="${xBar.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hTot.toFixed(1)}" rx="4" fill="url(#billBarGreen)"/>`;
+          }
+          trendPts.push({ x: cx, y: CHART_BOTTOM - (b.totalCount / maxVal) * CHART_H });
+        }
+
+        const pt = trendPts[i];
+        dotsHtml += `<circle class="bill-dot" data-idx="${i}" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.6"/>`;
+
+        xHtml += `<text x="${cx.toFixed(1)}" y="${CHART_BOTTOM + 20}" class="axis-label-x">${escapeHtml(b.label)}</text>`;
+        if (b.subLabel) {
+          xHtml += `<text x="${cx.toFixed(1)}" y="${CHART_BOTTOM + 35}" class="axis-label-x-sub">${escapeHtml(b.subLabel)}</text>`;
+        }
+      });
+
+      const linePath = buildSmoothPath(trendPts);
+      const areaPath = trendPts.length > 1
+        ? `${linePath} L${trendPts[trendPts.length - 1].x.toFixed(1)},${CHART_BOTTOM} L${trendPts[0].x.toFixed(1)},${CHART_BOTTOM} Z`
+        : "";
+
+      document.getElementById("billBarsGroup").innerHTML = barsHtml;
+      document.getElementById("billTrendLine").setAttribute("d", linePath);
+      document.getElementById("billTrendArea").setAttribute("d", areaPath);
+      document.getElementById("billDotsGroup").innerHTML = dotsHtml;
+      document.getElementById("billXAxisGroup").innerHTML = xHtml;
+      clearBillChartHover();
+    }
+
+    const billChartBox = document.getElementById("billChartBox");
+    const billChartSvg = document.getElementById("billChartSvg");
+    const billTooltip = document.getElementById("billChartTooltip");
+    const billHoverBand = document.getElementById("billHoverBand");
+
+    function billClientToSvgX(clientX, clientY) {
+      const ctm = billChartSvg.getScreenCTM();
+      if (!ctm) {
+        const rect = billChartSvg.getBoundingClientRect();
+        return ((clientX - rect.left) / Math.max(1, rect.width)) * SVG_W;
+      }
+      const pt = billChartSvg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      return pt.matrixTransform(ctm.inverse()).x;
+    }
+
+    function billSvgToWrap(svgX, svgY) {
+      const ctm = billChartSvg.getScreenCTM();
+      const wrapRect = billChartBox.getBoundingClientRect();
+      if (!ctm) return { x: (svgX / SVG_W) * wrapRect.width, y: 12 };
+      const pt = billChartSvg.createSVGPoint();
+      pt.x = svgX;
+      pt.y = svgY;
+      const scr = pt.matrixTransform(ctm);
+      return { x: scr.x - wrapRect.left, y: scr.y - wrapRect.top };
+    }
+
+    function clearBillChartHover() {
+      billHoverBand.style.display = "none";
+      billTooltip.style.display = "none";
+      document.querySelectorAll("#billDotsGroup .bill-dot").forEach(d => d.setAttribute("r", "3.6"));
+    }
+
+    function handleBillChartPointer(clientX, clientY) {
+      const count = activeChartBuckets.length;
+      if (count === 0) return;
+
+      const svgX = billClientToSvgX(clientX, clientY);
+      const clampedX = Math.max(CHART_LEFT, Math.min(svgX, CHART_RIGHT - 0.1));
+      const idx = Math.min(count - 1, Math.max(0, Math.floor((clampedX - CHART_LEFT) / activeChartSlotW)));
+      const b = activeChartBuckets[idx];
+      if (!b) return;
+
+      const bandX = CHART_LEFT + idx * activeChartSlotW;
+      const cx = bandX + activeChartSlotW / 2;
+      billHoverBand.setAttribute("x", bandX.toFixed(1));
+      billHoverBand.setAttribute("width", activeChartSlotW.toFixed(1));
+      billHoverBand.style.display = "block";
+
+      document.querySelectorAll("#billDotsGroup .bill-dot").forEach(d => {
+        d.setAttribute("r", Number(d.dataset.idx) === idx ? "5.8" : "3.6");
+      });
+
+      document.getElementById("btTitle").textContent = b.fullTitle;
+      document.getElementById("btRows").innerHTML = `
+        <div><span style="color:#60a5fa;">Paid:</span> <strong>${formatPeso(b.paid, 0)}</strong> &bull; <span style="color:#fbbf24;">Pending:</span> <strong>${formatPeso(b.pending, 0)}</strong></div>
+        <div>4W+: <strong>${b.v4wCount}</strong> (${formatPeso(b.v4wRev, 0)}) &bull; 2W: <strong>${b.v2wCount}</strong> (${formatPeso(b.v2wRev, 0)})</div>
+        <div class="bt-sub">Total Logged: ${b.totalCount} ticket${b.totalCount === 1 ? "" : "s"}</div>
+      `;
+
+      billTooltip.style.display = "block";
+      const pos = billSvgToWrap(cx, CHART_TOP + 12);
+      const halfW = (billTooltip.offsetWidth || 170) / 2;
+      const safeLeft = Math.min(Math.max(pos.x, halfW + 8), Math.max(halfW + 8, billChartBox.clientWidth - halfW - 8));
+      billTooltip.style.left = `${safeLeft}px`;
+      billTooltip.style.top = `8px`;
+    }
+
+    billChartBox.addEventListener("mousemove", e => handleBillChartPointer(e.clientX, e.clientY));
+    billChartBox.addEventListener("touchstart", e => {
+      if (e.touches[0]) handleBillChartPointer(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    billChartBox.addEventListener("touchmove", e => {
+      if (e.touches[0]) handleBillChartPointer(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    billChartBox.addEventListener("mouseleave", clearBillChartHover);
+
+    // =========================================================
+    // 3. Ticket Creation, Counter Settlement (Cash / RFID) & Table
+    // =========================================================
     async function addTransactionPrompt() {
       const result = await window.peForm({
-        title: 'New Parking Ticket',
-        subtitle: 'Record a manual vehicle entry or completed payment.',
-        confirmText: 'Create Ticket',
+        title: "New Parking Ticket",
+        subtitle: "Record a manual vehicle entry or counter payment.",
+        confirmText: "Create Ticket",
         fields: [
-          { name: 'plate', label: 'Vehicle Plate Number', placeholder: 'e.g., ABC 1234', required: true, uppercase: true },
+          { name: "plate", label: "Vehicle Plate Number", placeholder: "e.g., ABC 1234", required: true, uppercase: true },
+          { name: "rfidUid", label: "RFID Card Number (Optional)", placeholder: "e.g., 1033DC56", uppercase: true },
           {
-            name: 'vehicle',
-            label: 'Vehicle Type',
-            type: 'select',
-            value: '4 Wheelers',
-            options: ['4 Wheelers', '2 Wheelers']
+            name: "vehicle",
+            label: "Vehicle Type",
+            type: "select",
+            value: "4 Wheelers",
+            options: ["4 Wheelers", "2 Wheelers"]
           },
-          { name: 'amount', label: 'Parking Fee (PHP)', type: 'number', value: ratesData[1].firstHour, required: true },
+          { name: "amount", label: "Parking Fee (PHP)", type: "number", value: ratesData[1].firstHour, required: true },
           {
-            name: 'status',
-            label: 'Payment Status',
-            type: 'select',
-            value: 'Paid',
-            options: ['Paid', 'Unpaid']
+            name: "status",
+            label: "Payment Status",
+            type: "select",
+            value: "Unpaid",
+            options: ["Unpaid", "Paid"]
+          },
+          {
+            name: "paymentMethod",
+            label: "Payment Method (if Paid)",
+            type: "select",
+            value: "Cash",
+            options: ["Cash", "RFID"]
           }
         ],
         onChange: (changedField, values, inputsMap) => {
-          if (changedField === 'vehicle') {
-            const is2W = values.vehicle.toLowerCase().includes('2');
+          if (changedField === "vehicle") {
+            const is2W = values.vehicle.toLowerCase().includes("2");
             inputsMap.amount.el.value = is2W ? ratesData[0].firstHour : ratesData[1].firstHour;
           }
         }
@@ -322,105 +1404,172 @@
 
       const is2W = result.vehicle.toLowerCase().includes("2");
       const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const ticketId = "TKT-" + String(Math.floor(1000 + Math.random() * 9000));
+      const timeStr = getCurrentTimeStr();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      const cleanRfid = normalizeUid(result.rfidUid);
+      const prefix = cleanRfid ? `TKT-${cleanRfid}-${dateStr}-` : `TKT-MANUAL-${dateStr}-`;
 
-      const newTx = {
-        id: ticketId,
-        plate: result.plate,
-        vehicle: is2W ? "2 Wheelers" : "4 Wheelers",
-        timeIn: timeStr,
-        timeOut: result.status === "Paid" ? timeStr : "--:--",
-        amount: (parseFloat(result.amount) || 0).toFixed(2),
-        status: result.status === "Unpaid" ? "Unpaid" : "Paid",
-        timestamp: Date.now()
-      };
-
-      window.dbUpdate(`transactions/${ticketId}`, newTx);
-      if (window.pushNotification) {
-        window.pushNotification("New Transaction Recorded", `Ticket ${ticketId} (${newTx.plate}) added.`);
-      }
-    }
-*/
-
-
-    //runs when + New Ticket button is clicked
-    async function addTransactionPrompt() {
-      const result = await window.peForm({
-        title: 'New Parking Ticket',
-        subtitle: 'Record a manual vehicle entry or completed payment.',
-        confirmText: 'Create Ticket',
-        fields: [
-          { name: 'plate', label: 'Vehicle Plate Number', placeholder: 'e.g., ABC 1234', required: true, uppercase: true },
-          {
-            name: 'vehicle',
-            label: 'Vehicle Type',
-            type: 'select',
-            value: '4 Wheelers',
-            options: ['4 Wheelers', '2 Wheelers']
-          },
-          { name: 'amount', label: 'Parking Fee (PHP)', type: 'number', value: ratesData[1].firstHour, required: true },
-          {
-            name: 'status',
-            label: 'Payment Status',
-            type: 'select',
-            value: 'Paid',
-            options: ['Paid', 'Unpaid']
-          }
-        ],
-        onChange: (changedField, values, inputsMap) => {
-          if (changedField === 'vehicle') {
-            const is2W = values.vehicle.toLowerCase().includes('2');
-            inputsMap.amount.el.value = is2W ? ratesData[0].firstHour : ratesData[1].firstHour;
-          }
-        }
+      const todayRegex = new RegExp(`^TKT-(?:[0-9A-Z]+-)?${dateStr}-(\\d+)$`, "i");
+      let maxNum = 0;
+      transactionsData.forEach(tx => {
+        const m = String(tx.id || "").match(todayRegex);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
       });
-      if (!result) return;
+      const ticketId = `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
+      const matchedDriver = findDriverForTx({ rfidUid: cleanRfid, plate: result.plate });
 
-      const is2W = result.vehicle.toLowerCase().includes("2");
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-      // Generate TKT-{YYYYMMDD}-{0001} format for ticket ID
-      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-      const prefix = `TKT-MANUAL-${dateStr}-`;
-      const todayNumbers = transactionsData
-        .filter(tx => tx.id && tx.id.startsWith(prefix))
-        .map(tx => parseInt(tx.id.slice(prefix.length), 10) || 0);
-      const nextNum = (todayNumbers.length > 0 ? Math.max(...todayNumbers) : 0) + 1;
-      const ticketId = `${prefix}${String(nextNum).padStart(2, '0')}`;
+      const isPaid = result.status === "Paid";
+      const amtNum = Math.max(0, parseFloat(result.amount) || 0);
 
       const newTx = {
         id: ticketId,
         plate: result.plate,
-        vehicle: is2W ? "2 Wheelers" : "4 Wheelers",
+        rfid: cleanRfid,
+        rfidUid: cleanRfid,
+        driverName: matchedDriver ? matchedDriver.name : "",
+        vehicle: is2W ? "2-Wheeler" : "4-Wheelers+",
         timeIn: timeStr,
-        timeOut: result.status === "Paid" ? timeStr : "--:--",
-        amount: (parseFloat(result.amount) || 0).toFixed(2),
-        status: result.status === "Unpaid" ? "Unpaid" : "Paid",
+        timeOut: isPaid ? timeStr : "--:--",
+        amount: amtNum.toFixed(2),
+        paymentMethod: isPaid ? (result.paymentMethod || "Cash") : "",
+        status: isPaid ? "Paid" : "Unpaid",
+        type: "Counter Entry",
         timestamp: Date.now()
       };
 
       window.dbUpdate(`transactions/${ticketId}`, newTx);
       if (window.pushNotification) {
-        window.pushNotification("New Transaction Recorded", `Ticket ${ticketId} (${newTx.plate}) added.`);
+        window.pushNotification("New Ticket Created", `Ticket ${ticketId} (${newTx.plate}) recorded as ${newTx.status}.`, "bill&Pricing.html", "Billing");
       }
     }
 
-
-
-
-    function toggleTxStatus(ticketId) {
+    async function handleTicketStatusAction(ticketId) {
       const tx = transactionsData.find(t => t.id === ticketId);
       if (!tx) return;
-      const nextStatus = tx.status === "Paid" ? "Unpaid" : "Paid";
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-      window.dbUpdate(`transactions/${ticketId}`, {
-        status: nextStatus,
-        timeOut: nextStatus === "Paid" ? timeStr : "--:--"
+      if (tx.status === "Paid") {
+        const wasRfid = getTxPaymentMethod(tx) === "RFID";
+        const extra = wasRfid
+          ? "\n\nNote: This ticket was settled via RFID Wallet. Reopening marks the ticket Unpaid but does not auto-refund the RFID balance."
+          : "";
+        const ok = await window.peConfirm(
+          `Reopen Paid Ticket (${tx.id})?`,
+          `Change ${tx.plate} (₱${tx.amount}) back to Unpaid?${extra}`,
+          { confirmText: "Mark Unpaid", danger: true }
+        );
+        if (!ok) return;
+
+        window.dbUpdate(`transactions/${ticketId}`, {
+          status: "Unpaid",
+          timeOut: "--:--"
+        });
+        return;
+      }
+
+      const matchedDriver = findDriverForTx(tx);
+      const isSubscriber = Boolean(matchedDriver && (matchedDriver.passType || "Member") !== "Visitor");
+      const isActive = Boolean(matchedDriver && matchedDriver.active !== false);
+      const bal = matchedDriver ? (Number(matchedDriver.balance) || 0) : 0;
+
+      const recordedAmt = parseFloat(tx.amount) || 0;
+      const liveCalcAmt = calculateLiveTxFee(tx);
+      const suggestedAmt = Math.max(recordedAmt, liveCalcAmt);
+      const canUseRfid = Boolean(isSubscriber && isActive && bal >= suggestedAmt);
+
+      const methodOptions = canUseRfid
+        ? [
+            { value: "Cash", label: "Cash (Counter Cash-In)" },
+            { value: "RFID", label: `Deduct RFID Wallet (Bal: ₱${bal.toFixed(2)})` }
+          ]
+        : [{ value: "Cash", label: "Cash (Counter Cash-In)" }];
+
+      let driverSummary = "Walk-In / Unlinked RFID. Collect Cash at counter.";
+      if (canUseRfid) {
+        driverSummary = `Subscriber: ${matchedDriver.name} (RFID ${matchedDriver.uid}) · Wallet Balance: ₱${bal.toFixed(2)}.`;
+      } else if (isSubscriber && !isActive) {
+        driverSummary = `Subscriber ${matchedDriver.name} is SUSPENDED. Collect Cash at counter.`;
+      } else if (isSubscriber) {
+        driverSummary = `Subscriber ${matchedDriver.name} has low balance (₱${bal.toFixed(2)}). Collect Cash at counter.`;
+      } else if (matchedDriver) {
+        driverSummary = `Visitor Pass: ${matchedDriver.name} (RFID ${matchedDriver.uid}). Collect Cash at counter.`;
+      }
+
+      const res = await window.peForm({
+        title: `Settle Ticket ${tx.id}`,
+        subtitle: `${tx.plate} (${tx.vehicle}) · Time-In: ${tx.timeIn}\n${driverSummary}`,
+        confirmText: "Confirm Payment",
+        fields: [
+          {
+            name: "amount",
+            label: "Final Amount to Collect (PHP)",
+            type: "number",
+            value: suggestedAmt.toFixed(2),
+            required: true
+          },
+          {
+            name: "paymentMethod",
+            label: "Settlement Method",
+            type: "select",
+            value: canUseRfid ? "RFID" : "Cash",
+            options: methodOptions
+          }
+        ]
       });
+      if (!res) return;
+
+      const finalAmt = Math.max(0, parseFloat(res.amount) || 0);
+      let payMethod = res.paymentMethod === "RFID" ? "RFID" : "Cash";
+
+      if (payMethod === "RFID" && (!isSubscriber || !isActive || bal < finalAmt)) {
+        await window.peForm({
+          title: "Insufficient RFID Balance",
+          subtitle: `Subscriber balance (₱${bal.toFixed(2)}) is insufficient for ₱${finalAmt.toFixed(2)}. Switch to Cash to settle.`,
+          confirmText: "OK",
+          showCancel: false
+        });
+        return;
+      }
+
+      const timeOutStr = getCurrentTimeStr();
+      window.dbUpdate(`transactions/${ticketId}`, {
+        status: "Paid",
+        timeOut: timeOutStr,
+        amount: finalAmt.toFixed(2),
+        paymentMethod: payMethod,
+        driverName: tx.driverName || (matchedDriver ? matchedDriver.name : ""),
+        paidAt: Date.now()
+      });
+
+      if (payMethod === "RFID" && matchedDriver && typeof window.dbSet === "function") {
+        const updatedBal = Math.max(0, bal - finalAmt);
+        const deductKey = `DEDUCT-${Date.now()}`;
+        await Promise.all([
+          window.dbUpdate(`driverInfo/${matchedDriver.uid}`, {
+            balance: updatedBal,
+            lastChargeAt: Date.now()
+          }),
+          window.dbSet(`topupHistory/${deductKey}`, {
+            uid: matchedDriver.uid,
+            driverName: matchedDriver.name,
+            plate: tx.plate,
+            amount: -finalAmt,
+            previousBalance: bal,
+            newBalance: updatedBal,
+            method: "RFID Parking Fee",
+            ticketId,
+            timestamp: Date.now()
+          })
+        ]);
+      }
+
+      if (window.pushNotification) {
+        window.pushNotification(
+          "Ticket Settled",
+          `${ticketId} (${tx.plate}) settled for ₱${finalAmt.toFixed(2)} via ${payMethod}.`,
+          "bill&Pricing.html",
+          "Billing"
+        );
+      }
     }
 
     function renderTransactions() {
@@ -429,9 +1578,9 @@
 
       if (filteredTransactions.length === 0) {
         tbody.innerHTML = `
-          <tr>
-            <td colspan="8" style="text-align: center; color: #64748b; padding: 28px;">
-              No transactions recorded yet. Click "+ New Ticket" to record a vehicle.
+          <tr class="empty-row">
+            <td colspan="8" class="empty-cell">
+              No transactions match your filters. Click "+ New Ticket" to record a manual entry.
             </td>
           </tr>
         `;
@@ -446,20 +1595,43 @@
 
       pageItems.forEach(tx => {
         const tr = document.createElement("tr");
-        const badgeClass = tx.status === "Paid" ? "badge-paid" : "badge-unpaid";
+        const isPaid = tx.status === "Paid";
+        const badgeClass = isPaid ? "badge-paid" : "badge-unpaid";
+        const driverRec = findDriverForTx(tx);
+        const resolvedDriver = tx.driverName || (driverRec ? driverRec.name : "--");
+        const rfidStr = normalizeUid(tx.rfidUid || tx.rfid || "");
+        const method = getTxPaymentMethod(tx);
+        const methodChip = method === "RFID"
+          ? `<span class="method-pill method-rfid">RFID</span>`
+          : (method === "Cash" ? `<span class="method-pill method-cash">Cash</span>` : `<span class="method-pill method-pending">--</span>`);
+        const resTag = isReservationTx(tx) ? `<span class="res-mini-tag">RES</span>` : "";
 
         tr.innerHTML = `
-          <td class="tx-id">${tx.id}</td>
-          <td>${tx.plate}</td>
-          <td>${String(tx.driverName || "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</td>
-          <td>${tx.vehicle}</td>
-          <td>${tx.timeIn}</td>
-          <td>${tx.timeOut}</td>
-          <td>&#8369;${tx.amount}</td>
-          <td>
-            <span class="badge ${badgeClass}" style="cursor: pointer;" title="Click to toggle Paid/Unpaid" onclick="toggleTxStatus('${tx.id}')">
-              ${tx.status}
-            </span>
+          <td class="tx-id mono-num" data-label="Ticket ID">
+            <div>${escapeHtml(tx.id)}</div>
+            ${tx.slotId ? `<span class="tx-sub-meta">Bay ${escapeHtml(tx.slotId)} ${resTag}</span>` : (resTag ? `<span class="tx-sub-meta">${resTag}</span>` : "")}
+          </td>
+          <td data-label="Plate & RFID">
+            <div class="tx-plate">${escapeHtml(tx.plate)}</div>
+            ${rfidStr ? `<span class="tx-sub-meta mono-num">RFID: ${escapeHtml(rfidStr)}</span>` : ""}
+          </td>
+          <td data-label="Driver">${escapeHtml(resolvedDriver)}</td>
+          <td data-label="Vehicle">${escapeHtml(tx.vehicle)}</td>
+          <td data-label="Time In / Out" class="mono-num">
+            <div>In: ${escapeHtml(tx.timeIn)}</div>
+            <span class="tx-sub-meta">Out: ${escapeHtml(tx.timeOut)}</span>
+          </td>
+          <td data-label="Method">${methodChip}</td>
+          <td data-label="Amount" class="mono-num"><strong>&#8369;${escapeHtml((parseFloat(tx.amount) || 0).toFixed(2))}</strong></td>
+          <td data-label="Status">
+            <button
+              type="button"
+              class="badge ${badgeClass} status-action-btn"
+              title="${isPaid ? 'Click to reopen ticket' : 'Click to settle via Cash or RFID'}"
+              onclick="handleTicketStatusAction('${escapeHtml(tx.id)}')"
+            >
+              ${isPaid ? "Paid" : "Settle &bull; Unpaid"}
+            </button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -481,12 +1653,25 @@
         return;
       }
 
-      let buttonsHTML = `<button class="page-btn" onclick="changePage(${currentPage - 1})">&lsaquo;</button>`;
+      const pagesToShow = [];
       for (let i = 1; i <= maxPage; i++) {
-        buttonsHTML += `<button class="page-btn ${currentPage === i ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+        if (i === 1 || i === maxPage || (i >= currentPage - 1 && i <= currentPage + 1)) {
+          pagesToShow.push(i);
+        } else if (pagesToShow[pagesToShow.length - 1] !== "...") {
+          pagesToShow.push("...");
+        }
       }
-      buttonsHTML += `<button class="page-btn" onclick="changePage(${currentPage + 1})">&rsaquo;</button>`;
-      container.innerHTML = buttonsHTML;
+
+      let html = `<button type="button" class="page-btn" ${currentPage <= 1 ? "disabled" : ""} onclick="changePage(${currentPage - 1})">&lsaquo;</button>`;
+      pagesToShow.forEach(p => {
+        if (p === "...") {
+          html += `<span class="page-ellipsis">&hellip;</span>`;
+        } else {
+          html += `<button type="button" class="page-btn ${currentPage === p ? "active" : ""}" onclick="changePage(${p})">${p}</button>`;
+        }
+      });
+      html += `<button type="button" class="page-btn" ${currentPage >= maxPage ? "disabled" : ""} onclick="changePage(${currentPage + 1})">&rsaquo;</button>`;
+      container.innerHTML = html;
     }
 
     function changePage(page) {
@@ -497,105 +1682,126 @@
     }
 
     function filterTransactions() {
-      const query = document.getElementById("searchInput").value.toLowerCase();
-      const statusFilter = document.getElementById("txDateFilter").value;
+      const query = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+      const statusFilter = document.getElementById("txDateFilter")?.value || "all";
+      const methodFilter = document.getElementById("txMethodFilter")?.value || "all";
 
       filteredTransactions = transactionsData.filter(tx => {
-        const matchesText = tx.id.toLowerCase().includes(query) || tx.plate.toLowerCase().includes(query);
+        const driverRec = findDriverForTx(tx);
+        const driverName = String(tx.driverName || driverRec?.name || "").toLowerCase();
+        const rfid = String(tx.rfidUid || tx.rfid || "").toLowerCase();
+        const matchesText =
+          !query ||
+          String(tx.id || "").toLowerCase().includes(query) ||
+          String(tx.plate || "").toLowerCase().includes(query) ||
+          rfid.includes(query) ||
+          driverName.includes(query);
+
         const matchesStatus = statusFilter === "all" || tx.status === statusFilter;
-        return matchesText && matchesStatus;
+        const method = getTxPaymentMethod(tx);
+        const matchesMethod = methodFilter === "all" || method === methodFilter;
+        return matchesText && matchesStatus && matchesMethod;
       });
 
-      currentPage = 1;
+      const maxPage = Math.max(1, Math.ceil(filteredTransactions.length / rowsPerPage));
+      if (currentPage > maxPage) currentPage = 1;
       renderTransactions();
     }
 
-    document.getElementById("txDateFilter").addEventListener("change", filterTransactions);
+    function csvSafe(val) {
+      const s = String(val ?? "").replace(/"/g, '""');
+      const guarded = /^[=+\-@]/.test(s) ? "'" + s : s;
+      return `"${guarded}"`;
+    }
 
     function exportCSV() {
       if (filteredTransactions.length === 0) return;
-      const headers = ["Ticket ID,Plate No.,Vehicle,Time In,Time Out,Amount,Status"];
-      const rows = filteredTransactions.map(tx =>
-        `${tx.id},"${tx.plate}",${tx.vehicle},"${tx.timeIn}","${tx.timeOut}",${tx.amount},${tx.status}`
-      );
+      const headers = ["Ticket ID,Plate No.,RFID UID,Driver,Vehicle,Time In,Time Out,Method,Amount (PHP),Status"];
+      const rows = filteredTransactions.map(tx => {
+        const drv = tx.driverName || findDriverForTx(tx)?.name || "";
+        return [
+          csvSafe(tx.id),
+          csvSafe(tx.plate),
+          csvSafe(normalizeUid(tx.rfidUid || tx.rfid || "")),
+          csvSafe(drv),
+          csvSafe(tx.vehicle),
+          csvSafe(tx.timeIn),
+          csvSafe(tx.timeOut),
+          csvSafe(getTxPaymentMethod(tx)),
+          csvSafe((parseFloat(tx.amount) || 0).toFixed(2)),
+          csvSafe(tx.status)
+        ].join(",");
+      });
 
-      const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
-      const encodedUri = encodeURI(csvContent);
+      const blob = new Blob([[headers, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", "parking_transactions.csv");
+      link.href = url;
+      link.download = `park_easy_transactions_${toLocalDateKey(new Date())}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     }
 
-  //calculates the totals from transactions and fills in four dashboard boxes
-   function updateKPIs() {
-    const periodEl = document.getElementById("periodFilter");
-    const period = periodEl ? periodEl.value : "today";
+    // =========================================================
+    // 4. Firebase Live Listeners (/rates, /driverInfo, /transactions)
+    // =========================================================
+    window.dbListen("rates", (ratesObj) => {
+      if (!ratesObj) return;
+      ["2w", "4w"].forEach((key, idx) => {
+        if (ratesObj[key] && !ratesData[idx].isEditing) {
+          ratesData[idx].firstHour = parseFloat(ratesObj[key].firstHour || 0).toFixed(2);
+          ratesData[idx].extraHour = parseFloat(ratesObj[key].extraHour || 0).toFixed(2);
+          ratesData[idx].overnight = parseFloat(ratesObj[key].overnight || 0).toFixed(2);
+        }
+      });
 
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const msPerDay = 24 * 60 * 60 * 1000;
-    const startOfYesterday = startOfToday - msPerDay;
-
-    // Start of current week (Sunday at 00:00)
-    const startOfWeek = startOfToday - now.getDay() * msPerDay;
-
-    // Helper to get a transaction's timestamp in ms (from tx.timestamp or YYYYMMDD in tx.id)
-    const getTxTimeMs = (tx) => {
-      if (tx.timestamp) return Number(tx.timestamp);
-      const match = String(tx.id || "").match(/(\d{4})(\d{2})(\d{2})-/);
-      if (match) {
-        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+      if (ratesObj.reservationSurcharge !== undefined) {
+        const rawPct = typeof ratesObj.reservationSurcharge === "object"
+          ? ratesObj.reservationSurcharge.percent
+          : ratesObj.reservationSurcharge;
+        const parsed = parseFloat(rawPct);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) {
+          reservationSurchargePct = parsed;
+          const inp = document.getElementById("surchargeInput");
+          if (inp && document.activeElement !== inp) inp.value = parsed;
+        }
       }
-      return 0;
-    };
 
-    const periodTransactions = transactionsData.filter((tx) => {
-      const ts = getTxTimeMs(tx);
-      if (!ts) return false;
-
-      if (period === "today") {
-        return ts >= startOfToday;
-      }
-      if (period === "yesterday") {
-        return ts >= startOfYesterday && ts < startOfToday;
-      }
-      if (period === "week") {
-        return ts >= startOfWeek;
-      }
-      return true;
+      renderRates();
     });
 
-    let paidTotal = 0;
-    let paidCount = 0;
-    let unpaidTotal = 0;
-    let unpaidCount = 0;
+    window.dbListen("driverInfo", (driversObj) => {
+      driversRegistry = driversObj || {};
+      filterTransactions();
+    });
 
-    periodTransactions.forEach((tx) => {
-      const amt = parseFloat(tx.amount) || 0;
-      if (tx.status === "Paid") {
-        paidTotal += amt;
-        paidCount++;
+    window.dbListen("transactions", (txObj) => {
+      if (!txObj) {
+        transactionsData = [];
       } else {
-        unpaidTotal += amt;
-        unpaidCount++;
+        transactionsData = Object.entries(txObj)
+          .map(([key, val]) => {
+            const v = val || {};
+            return {
+              ...v,
+              id: v.id || key,
+              plate: v.plate || "UNASSIGNED",
+              vehicle: v.vehicle || "4-Wheelers+",
+              timeIn: v.timeIn || "--:--",
+              timeOut: v.timeOut || "--:--",
+              amount: (parseFloat(v.amount) || 0).toFixed(2),
+              status: v.status === "Paid" ? "Paid" : "Unpaid"
+            };
+          })
+          .sort((a, b) => getTxTimeMs(b) - getTxTimeMs(a));
       }
+      refreshBillingView();
     });
 
-    document.getElementById("kpiToday").innerHTML = "₱" + paidTotal.toFixed(0);
-    document.getElementById("kpiMonth").innerHTML = "₱" + paidTotal.toFixed(0);
-    document.getElementById("kpiTx").textContent = periodTransactions.length;
-    document.getElementById("kpiTxSub").textContent = `${paidCount} paid transactions`;
-    document.getElementById("kpiPending").innerHTML = "₱" + unpaidTotal.toFixed(0);
-    document.getElementById("kpiPendingSub").textContent = `${unpaidCount} unpaid transactions`;
-  }
-
-
-  renderRates();
-  renderTransactions();
-  updateKPIs();
+    renderRates();
+    refreshBillingView();
   </script>
 </body>
 </html>
