@@ -23,8 +23,18 @@ const SVG_ICONS = {
   car: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>',
   currency: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4h5.5a4.5 4.5 0 0 1 0 9H7"/><line x1="4" y1="7" x2="19" y2="7"/><line x1="4" y1="10" x2="19" y2="10"/></svg>`,
   check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
-  note: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M16 3v4a1 1 0 0 0 1 1h4"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg>`,
+  note: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M16 3v4a1 1 0 0 0 1 1h4"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg>`
 };
+
+function _peEsc(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[m]));
+}
 
 window.renderIcons = function () {
   document.querySelectorAll('[data-icon]').forEach(el => {
@@ -56,6 +66,12 @@ window.toggleSidebar = function () {
 // 3. Global Firebase Queue & Helper API (Available immediately to all pages)
 const _fbQueue = [];
 let _fbApi = null;
+let _currentAuthUser = null;
+let _currentAdminProfile = {
+  name: sessionStorage.getItem('parkEasyOperatorName') || 'System Administrator',
+  role: sessionStorage.getItem('parkEasyRole') || 'Super Admin',
+  email: ''
+};
 
 window.dbListen = function (path, callback) {
   if (_fbApi) {
@@ -83,10 +99,29 @@ window.dbSet = function (path, data) {
   }
 };
 
+function _syncAccountHeaderUI() {
+  const nameEl = document.getElementById('menuUserName');
+  const roleEl = document.getElementById('menuUserRole');
+  const emailEl = document.getElementById('menuUserEmail');
+  const avatarEl = document.querySelector('.avatar');
+
+  if (nameEl) nameEl.textContent = _currentAdminProfile.name || 'System Administrator';
+  if (roleEl) roleEl.textContent = _currentAdminProfile.role || 'Super Admin';
+  if (emailEl && _currentAdminProfile.email) emailEl.textContent = _currentAdminProfile.email;
+  if (avatarEl && (_currentAdminProfile.name || _currentAdminProfile.email)) {
+    const src = _currentAdminProfile.email || _currentAdminProfile.name;
+    avatarEl.textContent = src.charAt(0).toUpperCase();
+  }
+}
+
 // Load Firebase SDK & Initialize Realtime Database + Auth Guard
 (async function initFirebase() {
   try {
-    const [{ initializeApp }, { getAuth, onAuthStateChanged, signOut }, { getDatabase, ref, onValue, update, set }] = await Promise.all([
+    const [
+      { initializeApp },
+      { getAuth, onAuthStateChanged, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential },
+      { getDatabase, ref, onValue, update, set, get }
+    ] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
       import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js")
@@ -107,14 +142,28 @@ window.dbSet = function (path, data) {
     const db = getDatabase(app);
 
     _fbApi = {
-  listen: (path, cb) => onValue(ref(db, path), snap => {
-    document.body.classList.remove('syncing-data');
-    cb(snap.val());
-  }),
-  update: (path, data) => update(ref(db, path), data),
-  set: (path, data) => set(ref(db, path), data),
-  signOutUser: () => signOut(auth)
-};
+      listen: (path, cb) => onValue(
+        ref(db, path),
+        snap => {
+          document.body.classList.remove('syncing-data');
+          cb(snap.val());
+        },
+        err => console.error(`Firebase READ failed on "${path}":`, err)
+      ),
+      update: (path, data) => update(ref(db, path), data)
+        .catch(err => console.error(`Firebase UPDATE failed on "${path}":`, err)),
+      set: (path, data) => set(ref(db, path), data)
+        .catch(err => console.error(`Firebase SET failed on "${path}":`, err)),
+      signOutUser: () => signOut(auth),
+      changePassword: async (currentPassword, newPassword) => {
+        if (!auth.currentUser || !auth.currentUser.email) {
+          throw new Error("No authenticated operator session found.");
+        }
+        const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+        await reauthenticateWithCredential(auth.currentUser, credential);
+        await updatePassword(auth.currentUser, newPassword);
+      }
+    };
 
     // Process any page listeners queued while the SDK was loading
     while (_fbQueue.length > 0) {
@@ -124,8 +173,8 @@ window.dbSet = function (path, data) {
       if (item.type === 'set') _fbApi.set(item.path, item.data);
     }
 
-    // Protect dashboard pages & sync logged-in admin email
-    onAuthStateChanged(auth, (user) => {
+    // Protect dashboard pages & sync logged-in operator profile
+    onAuthStateChanged(auth, async (user) => {
       const isLoginPage = window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/');
       if (!user && !isLoginPage) {
         sessionStorage.removeItem('parkEasyLoggedIn');
@@ -133,10 +182,22 @@ window.dbSet = function (path, data) {
         return;
       }
       if (user) {
-        const emailEl = document.getElementById('menuUserEmail');
-        const avatarEl = document.querySelector('.avatar');
-        if (emailEl) emailEl.textContent = user.email;
-        if (avatarEl && user.email) avatarEl.textContent = user.email.charAt(0).toUpperCase();
+        _currentAuthUser = user;
+        _currentAdminProfile.email = user.email || '';
+        if (!sessionStorage.getItem('parkEasyOperatorName') && user.email) {
+          _currentAdminProfile.name = user.email.split('@')[0];
+        }
+        try {
+          const snap = await get(ref(db, `admins/${user.uid}`));
+          if (snap.exists()) {
+            const p = snap.val() || {};
+            if (p.name) _currentAdminProfile.name = p.name;
+            if (p.role) _currentAdminProfile.role = p.role;
+            sessionStorage.setItem('parkEasyOperatorName', _currentAdminProfile.name);
+            sessionStorage.setItem('parkEasyRole', _currentAdminProfile.role);
+          }
+        } catch (_) {}
+        _syncAccountHeaderUI();
       }
     });
   } catch (err) {
@@ -144,13 +205,38 @@ window.dbSet = function (path, data) {
   }
 })();
 
-// 4. Initialize Icons, Header Bell, and Account Menu
-document.addEventListener('DOMContentLoaded', () => {
+// Smart Notification Routing Helper (Works with existing 2-arg and new 3-arg calls)
+function _resolveNotifRoute(title, message, explicitTarget) {
+  if (explicitTarget) {
+    return explicitTarget;
+  }
+  const text = `${title || ""} ${message || ""}`.toLowerCase();
 
+  if (text.includes("access escalation") || text.includes("req-") || text.includes("password") || text.includes("role") || text.includes("account")) {
+    return { url: "#account-modal", label: "Account" };
+  }
+  if (text.includes("gate") || text.includes("esp32") || text.includes("device") || text.includes("hardware") || text.includes("sensor")) {
+    return { url: "infra&Hardware.html", label: "Hardware" };
+  }
+  if (text.includes("rfid") || text.includes("wallet") || text.includes("driver") || text.includes("subscriber") || text.includes("visitor") || text.includes("top-up") || text.includes("topup")) {
+    return { url: "driver&Vehicle.html", label: "Drivers" };
+  }
+  if (text.includes("rate") || text.includes("ticket") || text.includes("transaction") || text.includes("payment") || text.includes("revenue") || text.includes("paid")) {
+    return { url: "bill&Pricing.html", label: "Billing" };
+  }
+  if (text.includes("bay") || text.includes("slot") || text.includes("reserved") || text.includes("maintenance") || text.includes("check-in") || text.includes("override")) {
+    const bayMatch = `${title || ""} ${message || ""}`.match(/1A-0[1-4]/i);
+    const url = bayMatch ? `parkingMap.html?bay=${bayMatch[0].toUpperCase()}` : "parkingMap.html";
+    return { url, label: "Parking Map" };
+  }
+  return { url: "dashboard.html", label: "Dashboard" };
+}
+
+// 4. Initialize Icons, Clickable Header Bell, and Account Menu + Modal
+document.addEventListener('DOMContentLoaded', () => {
   const isLoginPage = window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/');
   if (!isLoginPage) {
     document.body.classList.add('syncing-data');
-    // Safety fallback so the page never stays hidden if network is slow
     setTimeout(() => document.body.classList.remove('syncing-data'), 2500);
   }
 
@@ -185,28 +271,30 @@ document.addEventListener('DOMContentLoaded', () => {
   profileContainer.appendChild(notifDropdown);
 
   // Account Dropdown
-  const savedEmail = localStorage.getItem('parkEasyEmail') || 'Admin User';
-  if (savedEmail !== 'Admin User') {
-    avatar.textContent = savedEmail.charAt(0).toUpperCase();
-  } else {
-    avatar.innerHTML = SVG_ICONS.user;
-  }
+  avatar.innerHTML = SVG_ICONS.user;
 
   const accountDropdown = document.createElement('div');
   accountDropdown.className = 'account-dropdown';
   accountDropdown.innerHTML = `
     <div class="account-header">
-      <div class="account-name" id="menuUserName">System Administrator</div>
-      <div class="account-email" id="menuUserEmail">${savedEmail}</div>
+      <div class="account-name-row">
+        <span class="account-name" id="menuUserName">${_peEsc(_currentAdminProfile.name)}</span>
+        <span class="account-role-pill" id="menuUserRole">${_peEsc(_currentAdminProfile.role)}</span>
+      </div>
+      <div class="account-email" id="menuUserEmail">${_peEsc(_currentAdminProfile.email || 'Active Operator')}</div>
     </div>
+    <button type="button" class="account-item" id="menuAccountSettingsBtn">
+      <span class="svg-icon">${SVG_ICONS.user}</span> Account &amp; Role Settings
+    </button>
     <a href="comply&Setting.html" class="account-item">
-      <span class="svg-icon">${SVG_ICONS.settings}</span> Account &amp; Settings
+      <span class="svg-icon">${SVG_ICONS.settings}</span> Compliance &amp; Settings
     </a>
     <button type="button" class="account-item danger" id="menuLogoutBtn">
       <span class="svg-icon">${SVG_ICONS.logout}</span> Sign Out
     </button>
   `;
   profileContainer.appendChild(accountDropdown);
+  _syncAccountHeaderUI();
 
   function renderNotifications() {
     const items = JSON.parse(localStorage.getItem('parkEasyNotifs') || '[]');
@@ -217,24 +305,61 @@ document.addEventListener('DOMContentLoaded', () => {
       listEl.innerHTML = '<div class="notif-empty">No new notifications</div>';
       badge.classList.remove('active');
       badge.textContent = '0';
-    } else {
-      badge.classList.add('active');
-      badge.textContent = items.length;
-      listEl.innerHTML = items.map(item => `
-        <div class="notif-item">
-          <span class="notif-item-title">${item.title}</span>
-          <span class="notif-item-sub">${item.message}</span>
-          <span class="notif-item-time">${item.time}</span>
-        </div>
-      `).join('');
+      return;
     }
+
+    badge.classList.add('active');
+    badge.textContent = items.length;
+
+    listEl.innerHTML = items.map((item, idx) => {
+      const route = typeof item.targetUrl === "string"
+        ? { url: item.targetUrl, label: item.topicLabel || "Open" }
+        : _resolveNotifRoute(item.title, item.message, null);
+
+      return `
+        <button type="button" class="notif-item" data-notif-idx="${idx}" data-target-url="${_peEsc(route.url)}">
+          <div class="notif-item-top">
+            <span class="notif-item-title">${_peEsc(item.title)}</span>
+            <span class="notif-topic-chip">${_peEsc(route.label)}</span>
+          </div>
+          <span class="notif-item-sub">${_peEsc(item.message)}</span>
+          <div class="notif-item-foot">
+            <span>${_peEsc(item.time || '')}</span>
+            <span class="notif-jump">Open &rarr;</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.notif-item').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = btn.getAttribute('data-target-url') || 'dashboard.html';
+        notifDropdown.classList.remove('open');
+        if (url === '#account-modal') {
+          window.openAccountModal('access');
+        } else {
+          window.location.href = url;
+        }
+      });
+    });
   }
 
-  window.pushNotification = function (title, message) {
+  window.pushNotification = function (title, message, targetUrl = null, topicLabel = null) {
     const items = JSON.parse(localStorage.getItem('parkEasyNotifs') || '[]');
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    items.unshift({ title, message, time: timeStr });
+    const resolved = targetUrl
+      ? { url: targetUrl, label: topicLabel || "Open" }
+      : _resolveNotifRoute(title, message, null);
+
+    items.unshift({
+      title,
+      message,
+      time: timeStr,
+      targetUrl: resolved.url,
+      topicLabel: resolved.label
+    });
     localStorage.setItem('parkEasyNotifs', JSON.stringify(items.slice(0, 20)));
     renderNotifications();
   };
@@ -257,11 +382,19 @@ document.addEventListener('DOMContentLoaded', () => {
     renderNotifications();
   });
 
+  document.getElementById('menuAccountSettingsBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    accountDropdown.classList.remove('open');
+    window.openAccountModal('profile');
+  });
+
   document.getElementById('menuLogoutBtn').addEventListener('click', async () => {
     if (_fbApi && _fbApi.signOutUser) {
       await _fbApi.signOutUser();
     }
     sessionStorage.removeItem('parkEasyLoggedIn');
+    sessionStorage.removeItem('parkEasyRole');
+    sessionStorage.removeItem('parkEasyOperatorName');
     window.location.href = 'index.html';
   });
 
@@ -275,7 +408,308 @@ document.addEventListener('DOMContentLoaded', () => {
   renderNotifications();
 });
 
-// Unified Modal Engine (Replaces native prompt, confirm, and alert)
+// 5. Account & Role Settings Modal (Accessible from Header Avatar on Every Page)
+window.openAccountModal = function (initialTab = 'profile') {
+  const existing = document.getElementById('peAccountModalBackdrop');
+  if (existing) existing.remove();
+
+  const isSuper = (_currentAdminProfile.role || 'Super Admin') === 'Super Admin';
+  let activeTab = initialTab === 'access' && isSuper ? 'access' : 'profile';
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'pe-modal-backdrop';
+  backdrop.id = 'peAccountModalBackdrop';
+  backdrop.innerHTML = `
+    <div class="pe-modal-card pe-modal-wide pe-modal-structured" role="dialog" aria-modal="true" aria-labelledby="peAcctTitle">
+      <div class="pe-modal-header">
+        <div>
+          <h3 id="peAcctTitle">Account &amp; Role Settings</h3>
+        </div>
+        <button type="button" class="pe-modal-close" id="peAcctCloseBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="pe-acct-tabs" role="tablist">
+        <button type="button" class="pe-acct-tab ${activeTab === 'profile' ? 'active' : ''}" data-tab="profile">My Profile &amp; Security</button>
+        ${isSuper ? `<button type="button" class="pe-acct-tab ${activeTab === 'access' ? 'active' : ''}" data-tab="access">Staff Roles &amp; Escalations</button>` : ''}
+      </div>
+
+      <div class="pe-modal-body" id="peAcctBody">
+        <!-- Profile Tab -->
+        <div id="peTabProfile" style="display: ${activeTab === 'profile' ? 'flex' : 'none'}; flex-direction: column; gap: 14px;">
+          <div class="pe-acct-card">
+            <div class="pe-acct-card-title">Operator Profile</div>
+            <div class="pe-acct-grid">
+              <div class="pe-modal-field">
+                <label for="acctDisplayName">Display Name</label>
+                <input type="text" id="acctDisplayName" class="pe-modal-input" value="${_peEsc(_currentAdminProfile.name)}">
+              </div>
+              <div class="pe-modal-field">
+                <label for="acctRoleDisplay">Assigned Role</label>
+                <input type="text" id="acctRoleDisplay" class="pe-modal-input" value="${_peEsc(_currentAdminProfile.role)}" disabled>
+              </div>
+            </div>
+            <div class="pe-modal-field">
+              <label for="acctEmailDisplay">Work Email (Firebase Auth)</label>
+              <input type="email" id="acctEmailDisplay" class="pe-modal-input" value="${_peEsc(_currentAdminProfile.email)}" disabled>
+            </div>
+            <div class="pe-modal-error" id="acctProfileErr"></div>
+            <div class="pe-modal-success" id="acctProfileOk"></div>
+            <div class="pe-modal-actions">
+              <button type="button" class="pe-modal-btn confirm" id="saveProfileBtn">Save Profile Name</button>
+            </div>
+          </div>
+
+          <div class="pe-acct-card">
+            <div class="pe-acct-card-title">Change Password</div>
+            <div class="pe-modal-field">
+              <label for="acctCurPw">Current Password</label>
+              <input type="password" id="acctCurPw" class="pe-modal-input" placeholder="Enter current password">
+            </div>
+            <div class="pe-acct-grid">
+              <div class="pe-modal-field">
+                <label for="acctNewPw">New Password</label>
+                <input type="password" id="acctNewPw" class="pe-modal-input" placeholder="Min. 6 characters">
+              </div>
+              <div class="pe-modal-field">
+                <label for="acctConfirmPw">Confirm New Password</label>
+                <input type="password" id="acctConfirmPw" class="pe-modal-input" placeholder="Re-enter new password">
+              </div>
+            </div>
+            <div class="pe-modal-error" id="acctPwErr"></div>
+            <div class="pe-modal-success" id="acctPwOk"></div>
+            <div class="pe-modal-actions">
+              <button type="button" class="pe-modal-btn confirm" id="updatePwBtn">Update Password</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staff Roles & Escalations Tab (Super Admin) -->
+        <div id="peTabAccess" style="display: ${activeTab === 'access' ? 'flex' : 'none'}; flex-direction: column; gap: 14px;">
+          <div class="pe-acct-card">
+            <div class="pe-acct-card-title">Password &amp; Access Escalation Requests</div>
+            <div class="pe-acct-list" id="acctRequestsList">
+              <div class="pe-acct-row-sub">Loading requests from Firebase...</div>
+            </div>
+          </div>
+
+          <div class="pe-acct-card">
+            <div class="pe-acct-card-title">Registered Operator Roles (/admins)</div>
+            <div class="pe-acct-list" id="acctStaffList">
+              <div class="pe-acct-row-sub">Loading staff directory...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pe-modal-footer">
+        <button type="button" class="pe-modal-btn cancel" id="peAcctDoneBtn">Close</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(backdrop);
+  requestAnimationFrame(() => backdrop.classList.add('open'));
+
+  const closeModal = () => {
+    document.removeEventListener('keydown', onEsc);
+    backdrop.classList.remove('open');
+    setTimeout(() => backdrop.remove(), 160);
+  };
+
+  const onEsc = (e) => {
+    if (e.key === 'Escape') closeModal();
+  };
+  document.addEventListener('keydown', onEsc);
+
+  backdrop.querySelector('#peAcctCloseBtn').addEventListener('click', closeModal);
+  backdrop.querySelector('#peAcctDoneBtn').addEventListener('click', closeModal);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeModal();
+  });
+
+  // Tab switching
+  backdrop.querySelectorAll('.pe-acct-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      activeTab = tabBtn.getAttribute('data-tab');
+      backdrop.querySelectorAll('.pe-acct-tab').forEach(b => b.classList.toggle('active', b === tabBtn));
+      backdrop.querySelector('#peTabProfile').style.display = activeTab === 'profile' ? 'flex' : 'none';
+      backdrop.querySelector('#peTabAccess').style.display = activeTab === 'access' ? 'flex' : 'none';
+    });
+  });
+
+  // Save profile display name to /admins/{uid}
+  backdrop.querySelector('#saveProfileBtn').addEventListener('click', async () => {
+    const errEl = backdrop.querySelector('#acctProfileErr');
+    const okEl = backdrop.querySelector('#acctProfileOk');
+    errEl.style.display = 'none';
+    okEl.style.display = 'none';
+
+    const newName = backdrop.querySelector('#acctDisplayName').value.trim();
+    if (!newName) {
+      errEl.textContent = 'Display name cannot be empty.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    _currentAdminProfile.name = newName;
+    sessionStorage.setItem('parkEasyOperatorName', newName);
+    _syncAccountHeaderUI();
+
+    if (_currentAuthUser?.uid) {
+      await window.dbUpdate(`admins/${_currentAuthUser.uid}`, {
+        name: newName,
+        email: _currentAdminProfile.email,
+        role: _currentAdminProfile.role,
+        active: true,
+        updatedAt: Date.now()
+      });
+    }
+
+    okEl.textContent = 'Profile display name saved.';
+    okEl.style.display = 'block';
+  });
+
+  // Update Firebase Auth password
+  backdrop.querySelector('#updatePwBtn').addEventListener('click', async () => {
+    const errEl = backdrop.querySelector('#acctPwErr');
+    const okEl = backdrop.querySelector('#acctPwOk');
+    errEl.style.display = 'none';
+    okEl.style.display = 'none';
+
+    const curPw = backdrop.querySelector('#acctCurPw').value;
+    const newPw = backdrop.querySelector('#acctNewPw').value;
+    const confPw = backdrop.querySelector('#acctConfirmPw').value;
+
+    if (!curPw || !newPw || !confPw) {
+      errEl.textContent = 'Fill out all password fields.';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (newPw.length < 6) {
+      errEl.textContent = 'New password must be at least 6 characters.';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (newPw !== confPw) {
+      errEl.textContent = 'New password and confirmation do not match.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    const btn = backdrop.querySelector('#updatePwBtn');
+    btn.disabled = true;
+    btn.textContent = 'Updating...';
+
+    try {
+      await _fbApi.changePassword(curPw, newPw);
+      backdrop.querySelector('#acctCurPw').value = '';
+      backdrop.querySelector('#acctNewPw').value = '';
+      backdrop.querySelector('#acctConfirmPw').value = '';
+      okEl.textContent = 'Password updated successfully.';
+      okEl.style.display = 'block';
+    } catch (err) {
+      errEl.textContent = err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential'
+        ? 'Current password is incorrect.'
+        : (err?.message || 'Unable to update password right now.');
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Update Password';
+    }
+  });
+
+  // Live Super Admin lists
+  if (isSuper && typeof window.dbListen === 'function') {
+    window.dbListen('passwordResetRequests', (reqObj) => {
+      const listEl = document.getElementById('acctRequestsList');
+      if (!listEl) return;
+      const items = reqObj
+        ? Object.entries(reqObj)
+            .map(([k, v]) => ({ id: k, ...(v || {}) }))
+            .filter(r => r.status !== 'Resolved')
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        : [];
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="pe-acct-row-sub">No pending password or access escalation requests.</div>';
+        return;
+      }
+
+      listEl.innerHTML = items.map(r => `
+        <div class="pe-acct-row">
+          <div class="pe-acct-row-info">
+            <span class="pe-acct-row-title">${_peEsc(r.id)} &middot; ${_peEsc(r.requesterName || 'Unknown')} (${_peEsc(r.role || 'Shift Attendant')})</span>
+            <span class="pe-acct-row-sub">${_peEsc(r.email || '')} &middot; ${_peEsc(r.issueType || 'Reset')}</span>
+            <span class="pe-acct-row-sub">Verify: ${_peEsc(r.verificationNote || 'None')}</span>
+          </div>
+          <div class="pe-acct-row-actions">
+            <button type="button" class="pe-mini-btn ok" data-resolve-req="${_peEsc(r.id)}">Resolve</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-resolve-req]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const reqId = btn.getAttribute('data-resolve-req');
+          window.dbUpdate(`passwordResetRequests/${reqId}`, {
+            status: 'Resolved',
+            resolvedAt: Date.now(),
+            resolvedBy: _currentAdminProfile.email || 'Super Admin'
+          });
+        });
+      });
+    });
+
+    window.dbListen('admins', (adminsObj) => {
+      const listEl = document.getElementById('acctStaffList');
+      if (!listEl) return;
+      const items = adminsObj
+        ? Object.entries(adminsObj).map(([uid, v]) => ({ uid, ...(v || {}) }))
+        : [];
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="pe-acct-row-sub">No staff records synced yet. Click "Save Profile Name" on the Profile tab to register this account.</div>';
+        return;
+      }
+
+      listEl.innerHTML = items.map(a => {
+        const isSelf = _currentAuthUser && a.uid === _currentAuthUser.uid;
+        const isActive = a.active !== false;
+        const nextRole = a.role === 'Super Admin' ? 'Shift Attendant' : 'Super Admin';
+        return `
+          <div class="pe-acct-row">
+            <div class="pe-acct-row-info">
+              <span class="pe-acct-row-title">${_peEsc(a.name || 'Operator')}${isSelf ? ' (You)' : ''}</span>
+              <span class="pe-acct-row-sub">${_peEsc(a.email || a.uid)} &middot; ${_peEsc(a.role || 'Shift Attendant')} &middot; ${isActive ? 'Active' : 'Suspended'}</span>
+            </div>
+            <div class="pe-acct-row-actions">
+              ${!isSelf ? `<button type="button" class="pe-mini-btn" data-toggle-role="${_peEsc(a.uid)}" data-next-role="${_peEsc(nextRole)}">Set ${_peEsc(nextRole)}</button>` : ''}
+              ${!isSelf ? `<button type="button" class="pe-mini-btn ${isActive ? 'warn' : 'ok'}" data-toggle-active="${_peEsc(a.uid)}" data-next-active="${String(!isActive)}">${isActive ? 'Suspend' : 'Activate'}</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-toggle-role]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const uid = btn.getAttribute('data-toggle-role');
+          const nextRole = btn.getAttribute('data-next-role');
+          window.dbUpdate(`admins/${uid}`, { role: nextRole, updatedAt: Date.now() });
+        });
+      });
+
+      listEl.querySelectorAll('[data-toggle-active]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const uid = btn.getAttribute('data-toggle-active');
+          const nextActive = btn.getAttribute('data-next-active') === 'true';
+          window.dbUpdate(`admins/${uid}`, { active: nextActive, updatedAt: Date.now() });
+        });
+      });
+    });
+  }
+};
+
+// 6. Unified Modal Engine (Replaces native prompt, confirm, and alert)
 window.peForm = function ({
   title = 'Park Easy',
   subtitle = '',
@@ -449,6 +883,7 @@ window.peConfirm = function (title, subtitle, options = {}) {
   }).then((res) => Boolean(res));
 };
 
+// 7. Global Header Database Sync Pill (Tracks .info/connected + ESP32 Heartbeat inside Popover)
 (() => {
   function formatRelativeHeartbeat(ts) {
     if (!Number.isFinite(ts) || ts <= 0) return "No heartbeat yet";
@@ -462,7 +897,7 @@ window.peConfirm = function (title, subtitle, options = {}) {
     return `${Math.floor(diffHr / 24)}d ago`;
   }
 
-  function initGlobalEsp32Pill() {
+  function initGlobalDbSyncPill() {
     if (document.getElementById("peEsp32PillWrap")) return;
 
     const userProfile = document.querySelector("header .user-profile") || document.querySelector(".user-profile");
@@ -478,26 +913,26 @@ window.peConfirm = function (title, subtitle, options = {}) {
         id="peEsp32PillBtn"
         aria-haspopup="true"
         aria-expanded="false"
-        title="ESP32 & Firebase Sync Status"
+        title="Firebase Database Sync Status"
       >
         <span class="pe-esp-dot"></span>
         <span class="pe-esp-label-full" id="peEsp32LabelFull">Syncing...</span>
         <span class="pe-esp-label-short" id="peEsp32LabelShort">Sync</span>
       </button>
 
-      <div class="pe-esp-popover" id="peEsp32Popover" role="dialog" aria-label="ESP32 Connection Details">
+      <div class="pe-esp-popover" id="peEsp32Popover" role="dialog" aria-label="Database Sync Details">
         <div class="pe-esp-pop-head">
-          <span class="pe-esp-pop-title">ESP32-MAIN</span>
+          <span class="pe-esp-pop-title">Firebase RTDB</span>
           <span class="pe-esp-pop-badge" id="peEsp32PopBadge">Checking</span>
         </div>
         <div class="pe-esp-pop-rows">
           <div class="pe-esp-pop-row">
-            <span>Device</span>
-            <strong id="peEsp32PopDevice">Checking Firebase...</strong>
+            <span>Database</span>
+            <strong id="peEsp32PopChannel">Connecting...</strong>
           </div>
           <div class="pe-esp-pop-row">
-            <span>Sync Channel</span>
-            <strong id="peEsp32PopChannel">Firebase RTDB</strong>
+            <span>ESP32-MAIN</span>
+            <strong id="peEsp32PopDevice">Waiting...</strong>
           </div>
           <div class="pe-esp-pop-row">
             <span>Last Heartbeat</span>
@@ -515,6 +950,7 @@ window.peConfirm = function (title, subtitle, options = {}) {
     const labelFull = document.getElementById("peEsp32LabelFull");
     const labelShort = document.getElementById("peEsp32LabelShort");
     const popBadge = document.getElementById("peEsp32PopBadge");
+    const popChannel = document.getElementById("peEsp32PopChannel");
     const popDevice = document.getElementById("peEsp32PopDevice");
     const popSeen = document.getElementById("peEsp32PopSeen");
 
@@ -536,71 +972,101 @@ window.peConfirm = function (title, subtitle, options = {}) {
       if (e.key === "Escape") closePopover();
     });
 
+    let dbStateChecked = false;
+    let dbConnected = false;
     let device = null;
-    let received = false;
+    let deviceReceived = false;
 
-    function updateEsp32Status() {
-      if (!received) {
+    function updateSyncStatus() {
+      if (!dbStateChecked) {
         pillBtn.className = "pe-esp-pill checking";
         labelFull.textContent = "Syncing...";
         labelShort.textContent = "Sync";
         popBadge.className = "pe-esp-pop-badge";
         popBadge.textContent = "Checking";
-        popDevice.textContent = "Checking Firebase...";
+        popChannel.textContent = "Connecting...";
+        popDevice.textContent = "Waiting...";
+        popSeen.textContent = "--";
+        return;
+      }
+
+      if (!dbConnected) {
+        pillBtn.className = "pe-esp-pill offline";
+        labelFull.textContent = "DB Offline";
+        labelShort.textContent = "Off";
+        popBadge.className = "pe-esp-pop-badge offline";
+        popBadge.textContent = "Offline";
+        popChannel.textContent = "Disconnected";
+        popDevice.textContent = "Unknown (DB Offline)";
+        popSeen.textContent = "--";
+        return;
+      }
+
+      pillBtn.className = "pe-esp-pill online";
+      labelFull.textContent = "DB Synced";
+      labelShort.textContent = "Live";
+      popBadge.className = "pe-esp-pop-badge online";
+      popBadge.textContent = "Synced";
+      popChannel.textContent = "Connected";
+
+      if (!deviceReceived) {
+        popDevice.textContent = "Checking...";
         popSeen.textContent = "--";
         return;
       }
 
       const timestamp = Number(device?.lastSeenMs);
-      const online =
+      const espOnline =
         device?.status === "Online" &&
         Number.isFinite(timestamp) &&
         timestamp > 0 &&
         Math.abs(Date.now() - timestamp) < 30000;
 
-      pillBtn.className = `pe-esp-pill ${online ? "online" : "offline"}`;
-      labelFull.textContent = online ? "ESP32 Online" : "ESP32 Offline";
-      labelShort.textContent = online ? "Live" : "Off";
-
-      popBadge.className = `pe-esp-pop-badge ${online ? "online" : "offline"}`;
-      popBadge.textContent = online ? "Online" : "Offline";
-      popDevice.textContent = online ? "Connected" : "Disconnected";
+      popDevice.textContent = espOnline ? "Online" : "Offline";
       popSeen.textContent = formatRelativeHeartbeat(timestamp);
     }
 
     let attempts = 0;
-    function attachFirebaseListener() {
+    function attachFirebaseListeners() {
       if (typeof window.dbListen === "function") {
+        window.dbListen(".info/connected", (isConn) => {
+          dbStateChecked = true;
+          dbConnected = Boolean(isConn);
+          updateSyncStatus();
+        });
+
         window.dbListen("devices/ESP32-MAIN", (data) => {
           device = data;
-          received = true;
-          updateEsp32Status();
+          deviceReceived = true;
+          updateSyncStatus();
         });
-        updateEsp32Status();
-        setInterval(updateEsp32Status, 3000);
+
+        updateSyncStatus();
+        setInterval(updateSyncStatus, 3000);
         return;
       }
 
       attempts++;
       if (attempts < 20) {
-        setTimeout(attachFirebaseListener, 250);
+        setTimeout(attachFirebaseListeners, 250);
       } else {
         pillBtn.className = "pe-esp-pill offline";
-        labelFull.textContent = "Sync Error";
+        labelFull.textContent = "DB Error";
         labelShort.textContent = "Err";
         popBadge.className = "pe-esp-pop-badge offline";
         popBadge.textContent = "Error";
-        popDevice.textContent = "Listener unavailable";
+        popChannel.textContent = "Listener unavailable";
+        popDevice.textContent = "Unknown";
         popSeen.textContent = "--";
       }
     }
 
-    attachFirebaseListener();
+    attachFirebaseListeners();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initGlobalEsp32Pill);
+    document.addEventListener("DOMContentLoaded", initGlobalDbSyncPill);
   } else {
-    initGlobalEsp32Pill();
+    initGlobalDbSyncPill();
   }
 })();
