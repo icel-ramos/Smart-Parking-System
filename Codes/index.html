@@ -34,11 +34,11 @@
           </p>
         </div>
 
-        <!-- Architectural Floor 1 Schematic Preview -->
+        <!-- Decorative Floor 1 Schematic (No Live Data) -->
         <div class="schematic-card" aria-hidden="true">
           <div class="schematic-head">
             <span class="schematic-title">FLOOR 1 &middot; ZONE A TOPOLOGY</span>
-            <span class="schematic-chip">ESP32-MAIN &middot; RTDB</span>
+            <span class="schematic-chip">STANDBY PREVIEW</span>
           </div>
 
           <div class="schematic-bays">
@@ -372,6 +372,27 @@
     let isSubmittingLogin = false;
     let failedAttempts = 0;
     let lockoutUntil = 0;
+
+    // Ambient decorative LED animation (purely visual, no database reads)
+    const previewLeds = Array.from(document.querySelectorAll(".schematic-bays .bay-led"));
+    const ledPool = ["led-green", "led-green", "led-red", "led-red", "led-amber", "led-slate"];
+
+    function cycleRandomBayLed() {
+      if (previewLeds.length === 0) return;
+      const target = previewLeds[Math.floor(Math.random() * previewLeds.length)];
+      const current = ["led-green", "led-amber", "led-red", "led-slate"].find((cls) =>
+        target.classList.contains(cls)
+      );
+      const candidates = ledPool.filter((cls) => cls !== current);
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+
+      target.classList.remove("led-green", "led-amber", "led-red", "led-slate");
+      target.classList.add(next);
+
+      const nextDelay = 1200 + Math.floor(Math.random() * 1400);
+      setTimeout(cycleRandomBayLed, nextDelay);
+    }
+    setTimeout(cycleRandomBayLed, 1200);
 
     function updateClock() {
       const now = new Date();

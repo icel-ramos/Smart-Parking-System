@@ -199,6 +199,7 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  transition: background-color 0.45s ease, box-shadow 0.45s ease;
 }
 
 .led-green {
@@ -214,6 +215,11 @@ body {
 .led-red {
   background: var(--red);
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
+}
+
+.led-slate {
+  background: #64748b;
+  box-shadow: 0 0 6px rgba(100, 116, 139, 0.45);
 }
 
 .bay-code {
