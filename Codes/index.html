@@ -3,99 +3,245 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Park Easy - Sign In</title>
+  <title>Park Easy - Operator Sign In</title>
   <link rel="stylesheet" href="login.css">
 </head>
 <body>
 
-  <main class="login-backdrop">
-    <!-- Subtle Isometric Parking Grid Background Pattern -->
-    <div class="bg-grid-pattern"></div>
-
-    <div class="login-center">
-      <!-- Top Brand Logo -->
-      <div class="brand-logo">
-        <span data-icon="logo">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle; margin-right: 8px;">
-            <rect width="28" height="28" rx="7" fill="#2563EB"/>
-            <path d="M9.5 19.5V8.5H14.2C15.8 8.5 17 9.0 17.8 9.8C18.5 10.5 18.8 11.4 18.8 12.5C18.8 13.6 18.5 14.5 17.8 15.2C17 16.0 15.8 16.5 14.2 16.5H11.8V19.5H9.5ZM11.8 14.5H14.1C15.5 14.5 16.4 13.8 16.4 12.5C16.4 11.2 15.5 10.5 14.1 10.5H11.8V14.5Z" fill="white"/>
+  <main class="auth-shell">
+    <!-- Left Column: Facility Operations Context -->
+    <aside class="ops-panel" aria-label="Facility Information">
+      <div class="ops-top">
+        <div class="brand-mark">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+            <path d="M9 17V7h4a3 3 0 0 1 0 6H9"></path>
           </svg>
-        </span>Park Easy
-      </div>
-
-      <!-- Centered White Login Card -->
-      <section class="login-card">
-        <div class="card-header">
-          <h1>Sign in to Park Easy</h1>
-          <p>Admin Dashboard Access</p>
+          <span>Park Easy</span>
         </div>
 
-        <form action="#">
-          <!-- Email Input -->
-          <div class="input-group">
-            <label for="email">Email Address</label>
-            <div class="input-wrapper">
-              <span class="input-icon">
-                <!-- Envelope SVG Icon -->
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                </svg>
-              </span>
-              <input type="email" id="email" placeholder="e.g., adminlogin@parkeasy.ph" required>
+        <div class="facility-tag">Floor 1 &middot; Zone A &middot; Control Console</div>
+
+        <h1 class="ops-heading">Facility Management &amp; Gate Control</h1>
+        <p class="ops-copy">
+          Restricted operations terminal for bay telemetry, RFID pass registry, barrier overrides, and revenue reconciliation.
+        </p>
+      </div>
+
+      <div class="ops-bottom">
+        <div class="role-card">
+          <div class="role-card-title">Authorized Access Tiers</div>
+          <div class="role-row">
+            <span class="role-name">Super Admin</span>
+            <span class="role-desc">Rates, hardware overrides, staff &amp; resets</span>
+          </div>
+          <div class="role-row">
+            <span class="role-name">Shift Attendant</span>
+            <span class="role-desc">Bay reservations, checkouts &amp; RFID passes</span>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span class="status-dot checking" id="dbStatusDot"></span>
+          <span id="dbStatusText">Checking Firebase RTDB connection...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Operator Login Form -->
+    <section class="form-panel" aria-label="Sign In Form">
+      <div class="form-container">
+        <div class="form-header">
+          <span class="session-pill">Session-Only Login</span>
+          <h2>Operator Sign In</h2>
+          <p>Enter your assigned administrator or attendant credentials.</p>
+        </div>
+
+        <div class="alert-box" id="authAlert" role="alert" hidden></div>
+
+        <form id="loginForm" novalidate>
+          <div class="field-group">
+            <label for="email">Work Email</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              autocomplete="username"
+              placeholder="operator@parkeasy.ph"
+              required
+            >
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label for="password">Password</label>
+              <button type="button" class="text-link-btn" id="openRecoveryBtn">
+                Forgot password or locked out?
+              </button>
+            </div>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+              <button
+                type="button"
+                class="toggle-pw-btn"
+                id="togglePwBtn"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
             </div>
           </div>
 
-          <!-- Password Input -->
-          <div class="input-group">
-            <label for="password">Password</label>
-            <div class="input-wrapper">
-              <span class="input-icon">
-                <!-- Lock SVG Icon -->
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-              </span>
-              <input type="password" id="password" placeholder="••••••••••••" required>
-              <span class="eye-icon" title="Toggle Password Visibility">
-                <!-- Eye Off SVG Icon -->
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
-                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
-                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
-                  <line x1="2" y1="2" x2="22" y2="22"></line>
-                </svg>
-              </span>
-            </div>
-          </div>
-
-          <!-- Remember Me & Forgot Password -->
-          <div class="form-options">
-            <label class="checkbox-label">
-              <input type="checkbox">
-              <span>Remember me</span>
-            </label>
-            <a href="#" class="forgot-link">Forgot password?</a>
-          </div>
-
-          <!-- Primary Action Button -->
-          <button type="submit" class="btn-submit">Sign In</button>
+          <button type="submit" class="btn-primary" id="submitBtn">
+            Sign In to Console
+          </button>
         </form>
-      </section>
-    </div>
+
+        <div class="form-footnote">
+          <strong>Security Notice:</strong> This console does not save credentials on this device. Always sign out before leaving the terminal unattended.
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- Role-Based Password & Access Escalation Modal -->
+  <div class="modal-backdrop" id="recoveryModal" role="dialog" aria-modal="true" aria-labelledby="recoveryModalTitle" hidden>
+    <div class="modal-card" id="recoveryModalCard">
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">Role-Based Access Control</span>
+          <h3 id="recoveryModalTitle">Request Password Reset</h3>
+        </div>
+        <button type="button" class="modal-close" id="closeRecoveryBtn" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="policy-notice">
+        Self-service password resets are disabled on this terminal. Submit your details below to notify the <strong>Operations Manager / Super Admin</strong> who manages staff credentials and role permissions.
+      </div>
+
+      <div class="alert-box" id="recoveryAlert" role="alert" hidden></div>
+
+      <!-- Request Form View -->
+      <form id="recoveryForm" novalidate>
+        <div class="modal-grid">
+          <div class="field-group">
+            <label for="recFullName">Your Full Name *</label>
+            <input
+              type="text"
+              id="recFullName"
+              placeholder="e.g., Juan Dela Cruz"
+              required
+            >
+          </div>
+
+          <div class="field-group">
+            <label for="recRole">Assigned Role *</label>
+            <select id="recRole" required>
+              <option value="Shift Attendant">Shift Attendant</option>
+              <option value="Facility Supervisor">Facility Supervisor</option>
+              <option value="System / IT Admin">System / IT Admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="recEmail">Registered Work Email *</label>
+          <input
+            type="email"
+            id="recEmail"
+            placeholder="operator@parkeasy.ph"
+            required
+          >
+        </div>
+
+        <div class="field-group">
+          <label for="recIssueType">Request Type *</label>
+          <select id="recIssueType" required>
+            <option value="Forgot Password">Forgot Password (Needs Reset)</option>
+            <option value="Account Locked / Suspended">Account Locked or Suspended</option>
+            <option value="Role / Permission Update">Role or Permission Update</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="recVerifyNote">Identity Verification Details *</label>
+          <textarea
+            id="recVerifyNote"
+            rows="3"
+            placeholder="Provide your Staff ID, assigned shift schedule, or supervisor name so the Super Admin can verify your identity."
+            required
+          ></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="cancelRecoveryBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="submitRecoveryBtn">Send Verification Request</button>
+        </div>
+      </form>
+
+      <!-- Confirmation Receipt View (Shown after submission) -->
+      <div class="receipt-box" id="recoveryReceipt" hidden>
+        <div class="receipt-badge">Escalated to Super Admin</div>
+        <h4>Verification Request Logged</h4>
+        <p id="receiptSummary">
+          Your request has been routed to the Operations Manager / Super Admin for manual identity verification.
+        </p>
+
+        <div class="receipt-meta">
+          <div class="receipt-row">
+            <span>Reference ID</span>
+            <strong id="recRefId">REQ-0000</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Requester</span>
+            <strong id="recReceiptName">--</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Role &amp; Issue</span>
+            <strong id="recReceiptRole">--</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Routed To</span>
+            <strong>Operations &amp; Role Management</strong>
+          </div>
+        </div>
+
+        <p class="receipt-hint">
+          If you are currently on shift at a gate terminal, follow up directly with your on-duty Super Admin and quote your Reference ID above.
+        </p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" id="doneRecoveryBtn">Back to Sign In</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getAuth,
       signInWithEmailAndPassword,
+      signOut,
       setPersistence,
-      browserLocalPersistence,
       browserSessionPersistence,
-      sendPasswordResetEmail
+      onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      get,
+      set,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD4KDS_I3LwaFb8J-lJRTv_pmcV3uT8yt8",
@@ -109,115 +255,248 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const db = getDatabase(app);
 
-    const form = document.querySelector("form");
+    // Clear any legacy saved credentials from older builds
+    localStorage.removeItem("parkEasyEmail");
+
+    const loginForm = document.getElementById("loginForm");
     const emailInput = document.getElementById("email");
     const passwordInput = document.getElementById("password");
-    const eyeIcon = document.querySelector(".eye-icon");
-    const rememberCheckbox = document.querySelector('.checkbox-label input[type="checkbox"]');
-    const forgotLink = document.querySelector(".forgot-link");
-    const submitBtn = document.querySelector(".btn-submit");
+    const togglePwBtn = document.getElementById("togglePwBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const authAlert = document.getElementById("authAlert");
+    const dbStatusDot = document.getElementById("dbStatusDot");
+    const dbStatusText = document.getElementById("dbStatusText");
 
-    const errorBanner = document.createElement("div");
-    errorBanner.className = "error-banner";
-    errorBanner.hidden = true;
-    form.parentNode.insertBefore(errorBanner, form);
+    let isSubmittingLogin = false;
+    let failedAttempts = 0;
+    let lockoutUntil = 0;
 
-    // 1. Restore remembered email if saved previously
-    window.addEventListener("DOMContentLoaded", () => {
-      const savedEmail = localStorage.getItem("parkEasyEmail");
-      if (savedEmail) {
-        emailInput.value = savedEmail;
-        rememberCheckbox.checked = true;
-      }
+    function showAlert(el, message, type = "error") {
+      el.textContent = message;
+      el.className = `alert-box ${type}`;
+      el.hidden = false;
+    }
+
+    function hideAlert(el) {
+      el.hidden = true;
+      el.textContent = "";
+    }
+
+    // 1. Live Firebase RTDB Connection Indicator
+    onValue(ref(db, ".info/connected"), (snap) => {
+      const connected = Boolean(snap.val());
+      dbStatusDot.className = `status-dot ${connected ? "online" : "offline"}`;
+      dbStatusText.textContent = connected
+        ? "Firebase RTDB Synced · Terminal Ready"
+        : "Database Offline · Check Network Connection";
     });
 
-    // 2. Toggle password visibility when clicking the eye icon
-    eyeIcon.addEventListener("click", () => {
-      const isPassword = passwordInput.type === "password";
-      passwordInput.type = isPassword ? "text" : "password";
-
-      eyeIcon.innerHTML = isPassword
-        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
-            <circle cx="12" cy="12" r="3"></circle>
-          </svg>`
-        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
-            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
-            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
-            <line x1="2" y1="2" x2="22" y2="22"></line>
-          </svg>`;
-    });
-
-    // 3. Handle Firebase Sign-In Form Submission
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      errorBanner.hidden = true;
-      errorBanner.style.background = "";
-      errorBanner.style.color = "";
-      errorBanner.style.borderColor = "";
-
-      const email = emailInput.value.trim();
-      const password = passwordInput.value.trim();
-
-      if (!email || !password) {
-        errorBanner.textContent = "Please enter both your email address and password.";
-        errorBanner.hidden = false;
-        return;
-      }
-
-      if (rememberCheckbox.checked) {
-        localStorage.setItem("parkEasyEmail", email);
-      } else {
-        localStorage.removeItem("parkEasyEmail");
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Signing in...";
-
-      try {
-        const persistenceMode = rememberCheckbox.checked
-          ? browserLocalPersistence
-          : browserSessionPersistence;
-
-        await setPersistence(auth, persistenceMode);
-        await signInWithEmailAndPassword(auth, email, password);
-
+    // 2. Redirect if an active session already exists
+    onAuthStateChanged(auth, (user) => {
+      if (user && !isSubmittingLogin) {
         sessionStorage.setItem("parkEasyLoggedIn", "true");
         window.location.href = "dashboard.html";
-      } catch (error) {
-        errorBanner.textContent = "Invalid email or password. Please try again.";
-        errorBanner.hidden = false;
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Sign In";
       }
     });
 
-    // 4. Forgot password handler via Firebase Auth (inline banner, no native alert)
-    forgotLink.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const email = emailInput.value.trim();
-      errorBanner.style.background = "";
-      errorBanner.style.color = "";
-      errorBanner.style.borderColor = "";
+    // 3. Password Show / Hide Toggle
+    togglePwBtn.addEventListener("click", () => {
+      const reveal = passwordInput.type === "password";
+      passwordInput.type = reveal ? "text" : "password";
+      togglePwBtn.textContent = reveal ? "Hide" : "Show";
+      togglePwBtn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+      togglePwBtn.setAttribute("aria-pressed", String(reveal));
+    });
 
-      if (!email) {
-        errorBanner.textContent = "Enter your email address above first to receive a password reset link.";
-        errorBanner.hidden = false;
+    // 4. Operator Sign-In Handler (Session-Only Persistence + Role Check)
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(authAlert);
+
+      if (Date.now() < lockoutUntil) {
+        const secs = Math.ceil((lockoutUntil - Date.now()) / 1000);
+        showAlert(authAlert, `Too many failed attempts. Wait ${secs}s before trying again.`);
         return;
       }
-      try {
-        await sendPasswordResetEmail(auth, email);
-        errorBanner.style.background = "#eff6ff";
-        errorBanner.style.color = "#1d4ed8";
-        errorBanner.style.borderColor = "#bfdbfe";
-        errorBanner.textContent = `If ${email} is registered, a password reset link has been sent.`;
-        errorBanner.hidden = false;
-      } catch (err) {
-        errorBanner.textContent = "Please contact your Park Easy System Administrator to reset your password.";
-        errorBanner.hidden = false;
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!email || !password) {
+        showAlert(authAlert, "Enter both your work email and password.");
+        (!email ? emailInput : passwordInput).focus();
+        return;
       }
+
+      isSubmittingLogin = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Verifying credentials...";
+
+      try {
+        await setPersistence(auth, browserSessionPersistence);
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const uid = cred.user.uid;
+
+        // Optional role check in /admins/{uid} (gracefully defaults if node doesn't exist yet)
+        let role = "Super Admin";
+        let displayName = email.split("@")[0];
+        try {
+          const adminSnap = await get(ref(db, `admins/${uid}`));
+          if (adminSnap.exists()) {
+            const profile = adminSnap.val() || {};
+            if (profile.active === false) {
+              await signOut(auth);
+              sessionStorage.removeItem("parkEasyLoggedIn");
+              isSubmittingLogin = false;
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Sign In to Console";
+              showAlert(authAlert, "This operator account is suspended. Contact your Super Admin.");
+              return;
+            }
+            if (profile.role) role = profile.role;
+            if (profile.name) displayName = profile.name;
+          }
+        } catch (_) {
+          // If /admins is not populated or unreadable yet, allow authenticated Firebase user
+        }
+
+        sessionStorage.setItem("parkEasyLoggedIn", "true");
+        sessionStorage.setItem("parkEasyRole", role);
+        sessionStorage.setItem("parkEasyOperatorName", displayName);
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        isSubmittingLogin = false;
+        failedAttempts++;
+
+        if (failedAttempts >= 5) {
+          lockoutUntil = Date.now() + 15000;
+          failedAttempts = 0;
+          showAlert(authAlert, "5 unsuccessful sign-in attempts. Terminal locked for 15 seconds.");
+        } else {
+          const code = err?.code || "";
+          if (code === "auth/too-many-requests") {
+            showAlert(authAlert, "Account temporarily throttled by Firebase. Wait a moment or request a reset.");
+          } else if (code === "auth/network-request-failed") {
+            showAlert(authAlert, "Network error. Verify internet connectivity before signing in.");
+          } else if (code === "auth/invalid-email") {
+            showAlert(authAlert, "Enter a valid work email address.");
+          } else {
+            showAlert(authAlert, "Incorrect email or password. Use 'Forgot password' to contact your Super Admin.");
+          }
+        }
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign In to Console";
+      }
+    });
+
+    // 5. Role-Based Password Reset & Verification Modal
+    const recoveryModal = document.getElementById("recoveryModal");
+    const openRecoveryBtn = document.getElementById("openRecoveryBtn");
+    const closeRecoveryBtn = document.getElementById("closeRecoveryBtn");
+    const cancelRecoveryBtn = document.getElementById("cancelRecoveryBtn");
+    const doneRecoveryBtn = document.getElementById("doneRecoveryBtn");
+    const recoveryForm = document.getElementById("recoveryForm");
+    const recoveryReceipt = document.getElementById("recoveryReceipt");
+    const recoveryAlert = document.getElementById("recoveryAlert");
+    const submitRecoveryBtn = document.getElementById("submitRecoveryBtn");
+
+    const recFullName = document.getElementById("recFullName");
+    const recRole = document.getElementById("recRole");
+    const recEmail = document.getElementById("recEmail");
+    const recIssueType = document.getElementById("recIssueType");
+    const recVerifyNote = document.getElementById("recVerifyNote");
+
+    function openRecoveryModal() {
+      hideAlert(recoveryAlert);
+      recoveryForm.hidden = false;
+      recoveryReceipt.hidden = true;
+      if (emailInput.value.trim() && !recEmail.value.trim()) {
+        recEmail.value = emailInput.value.trim();
+      }
+      recoveryModal.hidden = false;
+      recFullName.focus();
+    }
+
+    function closeRecoveryModal() {
+      recoveryModal.hidden = true;
+    }
+
+    openRecoveryBtn.addEventListener("click", openRecoveryModal);
+    closeRecoveryBtn.addEventListener("click", closeRecoveryModal);
+    cancelRecoveryBtn.addEventListener("click", closeRecoveryModal);
+    doneRecoveryBtn.addEventListener("click", closeRecoveryModal);
+
+    recoveryModal.addEventListener("click", (e) => {
+      if (e.target === recoveryModal) closeRecoveryModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !recoveryModal.hidden) {
+        closeRecoveryModal();
+      }
+    });
+
+    recoveryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(recoveryAlert);
+
+      const fullName = recFullName.value.trim();
+      const role = recRole.value;
+      const email = recEmail.value.trim();
+      const issueType = recIssueType.value;
+      const verifyNote = recVerifyNote.value.trim();
+
+      if (!fullName || !email || !verifyNote) {
+        showAlert(recoveryAlert, "Please complete your name, work email, and identity verification details.");
+        return;
+      }
+
+      const refId = "REQ-" + String(Math.floor(1000 + Math.random() * 9000));
+      submitRecoveryBtn.disabled = true;
+      submitRecoveryBtn.textContent = "Submitting request...";
+
+      const payload = {
+        id: refId,
+        requesterName: fullName,
+        role,
+        email,
+        issueType,
+        verificationNote: verifyNote,
+        status: "Pending Admin Verification",
+        routedTo: "Operations Manager / Super Admin",
+        createdAt: Date.now()
+      };
+
+      try {
+        await set(ref(db, `passwordResetRequests/${refId}`), payload);
+      } catch (_) {
+        // Even if unauthenticated RTDB rules block pre-login writes, still log locally & show receipt
+      }
+
+      // Queue an in-browser notification so the Super Admin bell icon flags it on this terminal
+      try {
+        const existing = JSON.parse(localStorage.getItem("parkEasyNotifs") || "[]");
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        existing.unshift({
+          title: `Access Escalation (${refId})`,
+          message: `${fullName} (${role}) requested ${issueType} for ${email}.`,
+          time: timeStr
+        });
+        localStorage.setItem("parkEasyNotifs", JSON.stringify(existing.slice(0, 20)));
+      } catch (_) {}
+
+      document.getElementById("recRefId").textContent = refId;
+      document.getElementById("recReceiptName").textContent = `${fullName} (${email})`;
+      document.getElementById("recReceiptRole").textContent = `${role} · ${issueType}`;
+
+      submitRecoveryBtn.disabled = false;
+      submitRecoveryBtn.textContent = "Send Verification Request";
+      recoveryForm.hidden = true;
+      recoveryReceipt.hidden = false;
     });
   </script>
 
